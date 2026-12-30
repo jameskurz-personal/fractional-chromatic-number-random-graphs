@@ -1,0 +1,464 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Finite LP-Duality, Hypergraph, Venn-Energy, Matrix-Norm, and Certificate Modules for the Exact Fractional Chromatic Number of G(n, p) and G(n, m)"
+  description: >-
+    Twenty-four Palomar-packaged flagship theorems covering all six
+    unconditional finite pillars of the manuscript (selected from 37 audited core
+    theorems, 65 top-level theorem/lemma declarations including 28 internal
+    helper lemmas, across 5 core modules; 8 built proof, solution, and audit
+    files totaling 3,587 lines: 3,026 lines across the 5 core modules, 19 lines
+    in ChifExact.lean, 393 lines in PalomarSolution.lean, and 149 lines in
+    Audit.lean, with 61 declarations audited in Audit.lean, zero sorry, zero
+    warnings under `lake build --wfail`, zero native_decide, and strictly
+    standard axioms [propext, Classical.choice, Quot.sound], accompanied by the
+    408-line Mathlib-only PalomarChallenge.lean stub, which contains 24 sorry
+    placeholders by design as the unproved challenge statement stub, while all
+    8 built proof, solution, and audit files contain 0 sorry; 3,995 lines
+    total). Across the five core modules, this package formalizes the six
+    unconditional finite algebraic, LP-duality, hypergraph, Venn-energy,
+    matrix-norm, and certificate pillars from Mathlib:
+    (Pillar 1, ChifExact.LPDuality) unconditional weak LP duality for the
+    fractional chromatic number on any finite SimpleGraph V, independent-set
+    size bound <= alpha - 2 for sets meeting isolated vertices of
+    H_{alpha-1}(G), Lemma 2.2(1) universal lower bound
+    (|V| - sum z_v) / (alpha - 1) <= totalWeight w, Lemma 2.2(2) improved
+    isolated-vertex dual lower bound adding |I_0| / ((alpha - 1)(alpha - 2)),
+    matching-vs-cover weak duality |M| <= sum z_v, and Lemma 2.2(3) exact
+    primal-dual equality and global LP optimality chi_f(G) = (|V| - |M|) /
+    (alpha - 1) whenever nu = tau* and H_{alpha-1}(G - S_0) admits a
+    nonnegative unit-covering weight vector;
+    (Pillar 2, ChifExact.BergeAndDeletion) Lemma 4.3 zero-conditioning
+    S_0-deletion determinism S_0 subseteq S_{-v} for every alpha-matching M
+    avoiding v, induced-subgraph invariance showing S_{-v} depends exclusively
+    on G - v, deterministic deletion degree-loss bound Delta d_v <= Z_v,
+    hypergraph weak duality nu(H) <= |H|, nu(H) <= tau*(H), nu(H) <= tau(H),
+    exact star-hypergraph matching identity nu(H) = tau*(H) = 1, exact
+    leaf-peeling matching recurrence nu(H) = 1 + nu(H'), and first-principles
+    Konig / LP integrality nu(H) = tau*(H) = tau(H) for all leaf-peelable
+    linear hypergraphs (while the standard reduction from Berge-acyclic to
+    leaf-peelable is proved on paper);
+    (Pillar 3, ChifExact.VennEnergy) Lemma 5.1 exact Venn-diagram
+    double-edge count, exact anchor-rule quadratic energy identity
+    2 E = (k - 1) N + sum_S n_S sum_{T: anc(S) notin T, S cap T != empty} n_T,
+    exact pair overlap energy inequality N - 2 E / (k - 1) <= -|D_i cap D_j|
+    (k - |D_i cap D_j|) / (k - 1), Lemma 5.2 Case II tight-cluster equivalence
+    relation for k > 3 M, component edge disjointness under |A cap B| <= 1,
+    and Lemma 5.3 eq. (40) trace edge-subadditivity bound;
+    (Pillars 4 & 5, ChifExact.SchurAndNeumann) exact incidence Gram row-sum
+    identity (A'(A')^T 1)_v = k d'_v, exact eq. (42) perturbation
+    action (E 1)_v = k delta'_v, exact l_infty -> l_infty row-sum bound
+    sum_u |E_{vu}| <= |delta'_v| + (k - 1)(2 + delta'_v), deterministic
+    Cauchy-Schwarz Schur test ||M x||_2^2 <= R^2 ||x||_2^2 for symmetric
+    nonnegative matrices, Lemma 4.3(2) codegree-deletion operator-norm bound
+    ||Delta C x||_2^2 <= ((k - 1) Delta_max)^2 ||x||_2^2, exact t-step finite
+    Neumann telescoping identity, existence and uniqueness of w = (I + E)^{-1} 1
+    under ||E||_{2->2} <= eta < 1 with exact l_infty error and positivity
+    certificate |w_v - 1| <= eps_1 sum_{j<t} M^j + sqrt(n') eta^t eps_1 / (1 - eta),
+    exact Sherman-Morrison rank-1 update, and end-to-end strictly positive
+    primal feasibility certificate u > 0, A' u = 1, sum u = |V| / k;
+    (Pillar 6, ChifExact.TailAndGapBounds) full product-Bernoulli proof of the
+    Janson-Rucinski recursive factorial-moment inequality (Lemma 4.1),
+    moderate, large-deviation, and sparse Markov upper-tail corollaries
+    (Lemma 4.1(1)-(3)), exact hypergeometric-to-binomial transfer
+    C(N - e, m) / C(N, m) <= (1 - m / N)^e (eq. (21)), and Corollary 1.4
+    Heckel phase-transition identities at p_c = 1 - e^{-2} (threshold
+    equivalence theta_c(p) < 1 <-> p > 1 - e^{-2}, subcritical root h(0) <= 0,
+    supercritical strict positivity on [0, Delta) forcing x_0 = Delta, and
+    continuous vanishing of theta_c(p) - theta).
+    All 37 audited core theorems and all 24 Palomar-packaged twins are
+    unconditional finite theorems proved from Mathlib; the asymptotic
+    random-graph probability estimates (G(n, p) / G(n, m) concentration,
+    Poisson/Barbour-Holst-Janson approximation, Efron-Stein CLT, fixed-2r
+    trace assembly, Pittel transfer, and the Heckel integrality-gap corollary)
+    are proved on paper outside this Lean formalization.
+  authors:
+    - James Kurz
+  responsible_maintainers:
+    - James Kurz
+  license: MIT
+
+classification:
+  arxiv:
+    - math.CO
+    - math.PR
+  msc2020:
+    - 05C15
+    - 05C65
+    - 05C80
+    - 60C05
+
+sources:
+  - title: "The Fractional Chromatic Number of Dense Random Graphs"
+    authors:
+      - James Kurz
+    id: "chif-exact-preprint"
+    type: paper
+    location: "Preprint by James Kurz (ORCID 0009-0005-1784-7675, independent researcher); companion Lean 4.37.0 formalization in lean/"
+    relationship: formalizes
+    author_endorsement: participated
+    note: >-
+      Preprint by James Kurz (ORCID 0009-0005-1784-7675, independent
+      researcher). This Lean 4.37.0 package formalizes 37 audited core
+      theorems (65 top-level theorem/lemma declarations including 28 internal
+      helper lemmas) across five core modules covering all six
+      unconditional finite pillars (24 flagship theorems packaged in
+      PalomarChallenge / PalomarSolution; 61 audited declarations in
+      Audit.lean) with zero sorry across all 8 built files, zero warnings
+      (`lake build --wfail`), zero native_decide, and strictly standard axioms
+      [propext, Classical.choice, Quot.sound]. All asymptotic random-graph
+      probability estimates (G(n, p) / G(n, m) concentration, Efron-Stein CLT,
+      fixed-2r trace assembly, Pittel transfer, and the Heckel integrality-gap
+      corollary), as well as the standard reduction from Berge-acyclic linear
+      hypergraphs to leaf-peelable ones, are proved on paper outside this Lean
+      formalization.
+  - title: "The chromatic number of dense random graphs"
+    authors:
+      - Annika Heckel
+    id: "10.1002/rsa.20757"
+    type: paper
+    location: "Random Structures Algorithms 53 (2018), no. 1, 140-182"
+    relationship: background
+    note: "Exact denominator gamma - x_0(n) + o(1) for chi(G(n, p)) and the p_c = 1 - e^{-2} transition underlying Corollary 1.4."
+  - title: "The infamous upper tail"
+    authors:
+      - Svante Janson
+      - Andrzej Rucinski
+    id: "10.1002/rsa.10031"
+    type: paper
+    location: "Random Structures Algorithms 20 (2002), no. 3, 317-342"
+    relationship: background
+    note: "Bounded-overlap upper-tail framework formalized in finite product-Bernoulli form in Pillar 6."
+
+related_formalizations: []
+
+status:
+  scope: >-
+    Partial formalization in Lean 4.37.0 of 37 audited core theorems (65
+    top-level theorem/lemma declarations including 28 internal helper lemmas)
+    across five core modules covering all six unconditional finite
+    algebraic, LP-duality, hypergraph, Venn-energy, matrix-norm, and
+    certificate pillars of the manuscript (24 flagship theorems packaged in
+    PalomarChallenge.lean and PalomarSolution.lean; 61 audited declarations in
+    Audit.lean). The 8 built library, solution, and audit files (3,587 lines;
+    3,026 lines across the 5 core modules, 19 lines in ChifExact.lean, 393
+    lines in PalomarSolution.lean, and 149 lines in Audit.lean; 3,995 lines
+    including the 408-line Mathlib-only PalomarChallenge.lean stub) compile
+    with zero sorry, zero warnings (`lake build --wfail`), zero native_decide,
+    zero custom axioms, and strictly standard Lean axioms
+    [propext, Classical.choice, Quot.sound]; PalomarChallenge.lean intentionally
+    contains 24 sorry placeholders by design as the unproved challenge
+    statement stub whose 24 theorem statements are discharged verbatim in
+    PalomarSolution.lean with zero sorry. All asymptotic random-graph
+    probability estimates (G(n, p) / G(n, m) concentration, Efron-Stein CLT,
+    fixed-2r trace assembly, Pittel transfer, and the Heckel integrality-gap
+    corollary), as well as the standard reduction from Berge-acyclic linear
+    hypergraphs to leaf-peelable ones, are proved on paper outside this Lean
+    formalization.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+    - propext
+    - Classical.choice
+    - Quot.sound
+  main_results:
+    - declaration: PalomarChifExact.weak_lp_duality_frac_chi
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.universal_lp_lower_bound
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.isolated_vertex_dual_lower_bound
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.primal_dual_exact_chi_f_equality
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.matching_subset_alphaUnionWithout
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.deletedDegLoss_le_surrogate
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.leaf_peeling_matching_recurrence
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.hypertree_konig_integrality
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.venn_double_edge_count_exact
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.venn_quadratic_energy_identity
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.venn_quadratic_energy_pair_bound
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.tight_cluster_equiv_relation
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.gram_row_sum_identity
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.pertMat_ones_exact
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.schur_test_symmetric_nonneg
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.codeg_deletion_schur_bound
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.neumann_truncated_linf_certificate
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.end_to_end_neumann_sherman_morrison_certificate
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.janson_rucinski_recursive_factorial_moment
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.factorial_moment_upper_tail_moderate
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.factorial_moment_upper_tail_large_and_sparse
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.hypergeom_nonedge_le_binom_power
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.heckel_threshold_iff
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+    - declaration: PalomarChifExact.heckel_supercritical_collapse
+      file: lean/PalomarSolution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: lean/comparator_chif_exact.json
+      literature_dependencies: []
+
+alignment:
+  - informal_claim: "Unconditional weak LP duality sum_v y_v <= sum_I w_I for fractional chromatic number on any finite SimpleGraph V"
+    declaration: PalomarChifExact.weak_lp_duality_frac_chi
+    module: PalomarChallenge
+    status: proved
+    note: "Exact double-sum swap over finite SimpleGraph V."
+  - informal_claim: "Lemma 2.2(1) universal deterministic lower bound (|V| - sum_v z_v) / (alpha - 1) <= totalWeight w for any fractional vertex cover z of H_alpha(G)"
+    declaration: PalomarChifExact.universal_lp_lower_bound
+    module: PalomarChallenge
+    status: proved
+    note: "Unconditional on any finite SimpleGraph V with alpha(G) <= alpha and alpha >= 2."
+  - informal_claim: "Lemma 2.2(2) improved isolated-vertex dual lower bound adding |I_0| / ((alpha - 1)(alpha - 2))"
+    declaration: PalomarChifExact.isolated_vertex_dual_lower_bound
+    module: PalomarChallenge
+    status: proved
+    note: "Unconditional on any finite SimpleGraph V with alpha >= 3 and any I_0 subseteq isolatedSet G alpha."
+  - informal_claim: "Lemma 2.2(3) exact primal-dual matching equality totalWeight w = (|V| - |M|) / (alpha - 1) and global LP optimality"
+    declaration: PalomarChifExact.primal_dual_exact_chi_f_equality
+    module: PalomarChallenge
+    status: proved
+    note: "Exact primal feasibility, weight identity, and global optimality whenever nu = tau*."
+  - informal_claim: "Lemma 4.3 zero-conditioning S_0-deletion determinism: S_0 subseteq S_{-v} for every alpha-matching M avoiding v"
+    declaration: PalomarChifExact.matching_subset_alphaUnionWithout
+    module: PalomarChallenge
+    status: proved
+    note: "Deterministic inclusion independent of which maximum matching M is selected; paired with alphaUnionWithout_depends_only_on_induced."
+  - informal_claim: "Lemma 4.3(1) deterministic deletion degree-loss upper bound Delta d_v <= Z_v"
+    declaration: PalomarChifExact.deletedDegLoss_le_surrogate
+    module: PalomarChallenge
+    status: proved
+    note: "Proved via Finset.card_le_card_of_injOn (fun B => B.erase v)."
+  - informal_claim: "Exact leaf-peeling hypergraph matching recurrence nu(H) = 1 + nu(H')"
+    declaration: PalomarChifExact.leaf_peeling_matching_recurrence
+    module: PalomarChallenge
+    status: proved
+    note: "Exact matching recurrence upon removing the star of a pendant hyperedge's articulation vertex."
+  - informal_claim: "First-principles Konig & LP integrality nu(H) = tau*(H) = tau(H) for every leaf-peelable linear hypergraph"
+    declaration: PalomarChifExact.hypertree_konig_integrality
+    module: PalomarChallenge
+    status: proved
+    note: "Strong induction on |H| via leaf-peeling, yielding an explicit integer vertex cover C with |C| = nu(H). The standard reduction from Berge-acyclic linear hypergraphs to leaf-peelable ones is proved on paper (Lemma 3.1)."
+  - informal_claim: "Exact Venn-diagram double-edge count 2 |union pairEdges(D_i)| = sum_S n_S ((sum_{T: S cap T != empty} n_T) - 1)"
+    declaration: PalomarChifExact.venn_double_edge_count_exact
+    module: PalomarChallenge
+    status: proved
+    note: "Exact finite fiberwise double-counting identity over Sym2 V."
+  - informal_claim: "Lemma 5.1 exact anchor-rule Venn quadratic energy identity"
+    declaration: PalomarChifExact.venn_quadratic_energy_identity
+    module: PalomarChallenge
+    status: proved
+    note: "Exact integer identity 2 E = (k - 1) N + sum_S n_S sum_{T: anc(S) notin T, S cap T != empty} n_T."
+  - informal_claim: "Lemma 5.1 eq. (36) Venn quadratic energy pair overlap inequality"
+    declaration: PalomarChifExact.venn_quadratic_energy_pair_bound
+    module: PalomarChallenge
+    status: proved
+    note: "Exact inequality N - 2 E / (k - 1) <= -|D_i cap D_j|(k - |D_i cap D_j|) / (k - 1) for every pair i, j."
+  - informal_claim: "Lemma 5.2 Case II tight-cluster equivalence relation for k > 3 M"
+    declaration: PalomarChifExact.tight_cluster_equiv_relation
+    module: PalomarChallenge
+    status: proved
+    note: "Proves Reflexive, Symmetric, and Transitive under the M vs k - M overlap dichotomy."
+  - informal_claim: "Exact hypergraph incidence Gram row-sum identity (A'(A')^T 1)_v = k deg_H(v)"
+    declaration: PalomarChifExact.gram_row_sum_identity
+    module: PalomarChallenge
+    status: proved
+    note: "Exact double-sum identity for any k-uniform hypergraph H."
+  - informal_claim: "eq. (42) exact perturbation action (E 1)_v = (alpha - 1) delta'_v"
+    declaration: PalomarChifExact.pertMat_ones_exact
+    module: PalomarChallenge
+    status: proved
+    note: "Exact finite coordinate identity with k = alpha - 1."
+  - informal_claim: "Deterministic Cauchy-Schwarz Schur test ||M x||_2^2 <= R^2 ||x||_2^2 for symmetric nonnegative matrices"
+    declaration: PalomarChifExact.schur_test_symmetric_nonneg
+    module: PalomarChallenge
+    status: proved
+    note: "First-principles Cauchy-Schwarz proof without spectral decomposition."
+  - informal_claim: "Lemma 4.3(2) codegree-deletion Schur operator-norm bound ||Delta C x||_2^2 <= ((k - 1) Delta_max)^2 ||x||_2^2"
+    declaration: PalomarChifExact.codeg_deletion_schur_bound
+    module: PalomarChallenge
+    status: proved
+    note: "Exact row-sum inequality combined with schur_test_symmetric_nonneg."
+  - informal_claim: "Section 6 finite-truncation Neumann existence, uniqueness, l_infty bound, and positivity certificate"
+    declaration: PalomarChifExact.neumann_truncated_linf_certificate
+    module: PalomarChallenge
+    status: proved
+    note: "Proves unique solvability of (I + E) w = 1 via finite-dimensional injectivity, exact t-step Neumann error bound, and w_v > 0."
+  - informal_claim: "Section 6 end-to-end Neumann + Sherman-Morrison strictly positive primal feasibility certificate"
+    declaration: PalomarChifExact.end_to_end_neumann_sherman_morrison_certificate
+    module: PalomarChallenge
+    status: proved
+    note: "Produces u > 0 on H with A' u = 1 and sum_{B in H} u_B = |V| / k from finite bounds on pertMat H dbar k."
+  - informal_claim: "Lemma 4.1 eq. (31) Janson-Rucinski recursive factorial-moment inequality on finite product-Bernoulli spaces"
+    declaration: PalomarChifExact.janson_rucinski_recursive_factorial_moment
+    module: PalomarChallenge
+    status: proved
+    note: "Full finite product-Bernoulli induction via Equiv.piEquivPiSubtypeProd coordinate factorization."
+  - informal_claim: "Lemma 4.1(1) moderate upper-tail exponential inequalities from factorial moments"
+    declaration: PalomarChifExact.factorial_moment_upper_tail_moderate
+    module: PalomarChallenge
+    status: proved
+    note: "Proves exp(-t^2 / (12 D mu)) for 2 D <= t <= mu and exp(-t^2 / (8 D mu)) for 6 D <= t <= mu."
+  - informal_claim: "Lemma 4.1(2)-(3) large-deviation exp(-r) and sparse mu^r / (r! D^r) upper-tail bounds"
+    declaration: PalomarChifExact.factorial_moment_upper_tail_large_and_sparse
+    module: PalomarChallenge
+    status: proved
+    note: "Unconditional finite-space Markov bounds for arbitrary r : Nat."
+  - informal_claim: "eq. (21) hypergeometric-to-binomial transfer C(N - e, m) / C(N, m) <= (1 - m / N)^e"
+    declaration: PalomarChifExact.hypergeom_nonedge_le_binom_power
+    module: PalomarChallenge
+    status: proved
+    note: "Exact induction on e using Nat.choose_mul_succ_eq."
+  - informal_claim: "Corollary 1.4 Heckel critical density equivalence theta_c(p) < 1 <-> p > 1 - e^{-2}"
+    declaration: PalomarChifExact.heckel_threshold_iff
+    module: PalomarChallenge
+    status: proved
+    note: "Exact bidirectional equivalence on p in (0, 1)."
+  - informal_claim: "Corollary 1.4 supercritical collapse: for p > 1 - e^{-2} and Delta < 1 - theta_c(p), h(Delta) = 0 and h(x) > 0 on [0, Delta)"
+    declaration: PalomarChifExact.heckel_supercritical_collapse
+    module: PalomarChallenge
+    status: proved
+    note: "Forces unique root x_0 = Delta and vanishing integrality-gap numerator."
+  - informal_claim: "Asymptotic random-graph probability estimates: G(n, p) / G(n, m) concentration, Barbour-Holst-Janson Poisson approximation, Efron-Stein CLT, fixed-2r trace assembly, Pittel transfer, and Heckel integrality-gap corollary"
+    declaration: ""
+    module: ""
+    status: not-formalized
+    note: "Proved on paper in the companion manuscript outside this Lean 4.37.0 formalization; this package formalizes the six unconditional finite pillars (37 audited core theorems; 24 Palomar flagship twins) that underpin those asymptotic proofs."
+
+automation:
+  methods:
+    - method: agent
+      models:
+        - large language models
+      tool_setup: >-
+        Human-directed proof architecture, Lean 4 formalization, refactoring,
+        and adversarial auditing orchestrated by James Kurz across coding and
+        reasoning agents with local Lean 4 kernel verification.
+      notes: >-
+        James Kurz directed the research program, selected theorem statements
+        and verification boundaries, and takes full responsibility for the
+        formalization and companion preprint. The Lean 4.37.0 formalization
+        and companion manuscript proofs were developed with substantial AI
+        assistance and verified via the Lean 4.37.0 kernel and accompanying
+        Python verification suites, rather than independent manual line-by-line
+        human proof verification.
+
+review:
+  status: self-assessed
+  notes: >-
+    Verified mechanically by the Lean 4 kernel (v4.37.0, zero sorry in all 8
+    built library, solution, and audit files; PalomarChallenge.lean contains 24
+    sorry placeholders by design as the challenge statement stub; zero warnings
+    under `lake build --wfail`, zero native_decide, strictly [propext,
+    Classical.choice, Quot.sound]) and checked for verbatim Palomar alignment
+    and scope honesty. Not externally peer-reviewed.

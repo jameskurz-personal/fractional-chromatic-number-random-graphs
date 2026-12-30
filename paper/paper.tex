@@ -1,0 +1,1295 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=0.82in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Exp}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\bfone}{\mathbf{1}}
+\newcommand{\calA}{\mathcal{A}}
+\newcommand{\calC}{\mathcal{C}}
+\newcommand{\calE}{\mathcal{E}}
+\newcommand{\calF}{\mathcal{F}}
+\newcommand{\calG}{\mathcal{G}}
+\newcommand{\calH}{\mathcal{H}}
+\newcommand{\calI}{\mathcal{I}}
+\newcommand{\calM}{\mathcal{M}}
+\newcommand{\calN}{\mathcal{N}}
+\newcommand{\calT}{\mathcal{T}}
+\newcommand{\calU}{\mathcal{U}}
+\newcommand{\Bin}{\mathrm{Bin}}
+\newcommand{\Pois}{\mathrm{Pois}}
+\newcommand{\dtv}{d_{\mathrm{TV}}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\emb}{\operatorname{emb}}
+
+\title{\textbf{The Fractional Chromatic Number\\ of Dense Random Graphs}}
+
+\author{James Kurz\thanks{Independent Researcher. Email: \texttt{james.kurz@gmail.com}. ORCID: \href{https://orcid.org/0009-0005-1784-7675}{0009-0005-1784-7675}. Companion Lean~4.37.0 library (\texttt{lean/}) and verification scripts (\texttt{verify/verify\_chif\_exact.py}, \texttt{verify\_all.sh}) accompany this preprint.}}
+
+\date{December 2026}
+
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Fix $p \in (0, 1)$, let $G_n$ be either $G(n, p)$ or $G(n, m)$ with $m/\binom{n}{2} = p + O(n^{-2})$, write $\mu_k(n) := \binom{n}{k}(1 - p)^{\binom{k}{2}}$, let $\alpha = \alpha_+(n)$ be the unique integer with $\mu_\alpha(n) \ge 1 > \mu_{\alpha + 1}(n)$, and put $\theta(n) := \ln \mu_\alpha(n) / \ln n \in [0, 1 + o(1))$. For every fixed $\delta \in (0, 1/4)$ and every sequence $n \to \infty$ with $\theta(n) \in [\delta, 1 - \delta]$ (excluding endpoint phases with $\theta(n)$ near $0$ or~$1$), we prove that the fractional chromatic number satisfies
+\[
+\chi_f(G_n) \;=\; \frac{n - \nu\bigl(\calH_\alpha(G_n)\bigr)}{\alpha - 1}
+\]
+with high probability, where $\nu(\calH_\alpha(G_n))$ is the matching number of the $\alpha$-uniform hypergraph $\calH_\alpha(G_n)$ of $\alpha$-independent sets.
+
+Throughout $\theta(n) \in [\delta, 1 - \delta]$, this identity yields a Gaussian central limit theorem for $\chi_f(G_n)$ in both $G(n, p)$ and $G(n, m)$ with typical fluctuation width $\Theta(n^{\theta(n)/2}/\ln n)$, increasing monotonically with $\theta$ (in contrast to $\chi(G(n, 1/2))$, which is wider by a factor of $n^{1/2 - \delta + o(1)}$ at $\theta = \delta$). For $G(n, p)$, we separately prove that the exact identity fails by an unbounded amount with high probability whenever $\mu_\alpha(n) = (c + o(1))\ln n$ with $c \in (0, e^{-2})$, and we deduce from Heckel's theorem the periodic integrality gap $\chi(G(n, p)) - \chi_f(G(n, p))$ across $p_c = 1 - e^{-2}$. Combining our exact formula for $\chi_f(G_n)$ with our companion saturated-phase chromatic theorem (Zenodo \texttt{10.5281/zenodo.25772324}) further yields exact integer round-up $\chi(G_n) = \lceil \chi_f(G_n)\rceil$ w.h.p.\ in both $G(n, p)$ and $G(n, m)$ for $p > 1 - e^{-2}$ on compact subsets of $(2H, 1)$ ($H = -1/\ln(1 - p)$), unlike the $\Theta(n/(\ln n)^2)$ gap for $p < 1 - e^{-2}$. All probabilistic limit theorems are proved on paper; a companion Lean~4.37.0 library checks selected finite deterministic and finite-space steps, and a Python script checks finite random-graph samples.
+\end{abstract}
+
+% =====================================================================
+\section{Introduction and Main Results}
+\label{sec:intro}
+% =====================================================================
+
+For a finite graph $G = (V, E)$ with independent-set family $\calI(G)$, the \emph{fractional chromatic number} $\chi_f(G)$ is the common optimum of the dual linear programs (see Scheinerman and Ullman~\cite{ScheinermanUllman1997}):
+\begin{align}
+\chi_f(G)
+&\;=\; \min\!\left\{\sum_{I \in \calI(G)} w_I \;:\; w_I \ge 0,\; \sum_{I \ni v} w_I \ge 1 \text{ for all } v \in V\right\} \label{eq:chif-primal}\\
+&\;=\; \max\!\left\{\sum_{v \in V} y_v \;:\; y_v \ge 0,\; \sum_{v \in I} y_v \le 1 \text{ for all } I \in \calI(G)\right\}. \label{eq:chif-dual}
+\end{align}
+While the ordinary chromatic number $\chi(G(n, p))$ of the dense Erd\H{o}s--R\'enyi random graph at fixed constant $p \in (0, 1)$ has been intensively studied since Bollob\'as~\cite{Bollobas1988} and McDiarmid~\cite{McDiarmid1990}, much less has been established for its linear-programming relaxation $\chi_f(G(n, p))$ beyond elementary sandwich bounds. Shang~\cite{Shang2026} recently studied $\chi_f$ for sparse random graphs $G(n, r/n)$ and random regular graphs. For dense random graphs, by contrast, the asymptotic colouring rate $n/\chi(G(n, p))$ was pinned down to $o(1)$ precision by Heckel~\cite{Heckel2018}, and the fluctuation scale of $\chi(G(n, 1/2))$ has seen rapid progress: Heckel~\cite{Heckel2021} and Heckel and Riordan~\cite{HeckelRiordan2023} established non-concentration on intervals of order up to $n^{1/2 - o(1)}$ along suitable subsequences, Howe, Huffman, Kohlmeyer, and Kruer~\cite{HHKK2026} proved anti-concentration on short intervals, Chan~\cite{Chan2026} established the ``zigzag'' fluctuation exponent $\frac{1}{2}\max\{\theta, 1 - \theta\}$ for $G(n, 1/2)$ (while Coja-Oghlan, Isaev, Kang, and Zakharov~\cite{COIKZ2026} addressed explicit two-point concentration in the sparse regime $m = o(n^{3/2})$), and Yan~\cite{Yan2026} recently proved a central limit theorem for $\chi(G(n, 1 - p))$ in the very dense fixed-clique-number regime via a variance bound on the $K_k$-matching deficit.
+
+In this paper we determine $\chi_f(G(n, p))$ and $\chi_f(G(n, m))$ \emph{with zero error} throughout the bulk of every independence-number window, establish its universal Gaussian central limit theorem and monotone ``zig without zag'' concentration width, prove one-sided failure below the isolated-vertex threshold in $G(n, p)$, and deduce the exact periodic integrality gap $\chi(G(n, p)) - \chi_f(G(n, p))$ from Heckel's theorem~\cite{Heckel2018}.
+
+\subsection{Setup and Notation}
+
+Fix any constant $p \in (0, 1)$, and put $q := 1 - p \in (0, 1)$ and $b := 1/q = 1/(1 - p) > 1$. For a graph $G$ on vertex set $V = [n] := \{1, \dots, n\}$ and an integer $k \ge 1$, let $\calI_k(G) := \{I \in \calI(G) : |I| = k\}$, $I_k(G) := |\calI_k(G)|$, and let $\calH_k(G) := (V, \calI_k(G))$ denote the $k$-uniform hypergraph of $k$-independent sets of~$G$. Denote by $\nu(\calH)$ and $\nu^*(\calH)$ the matching number and fractional matching number of a hypergraph~$\calH$, respectively, and by $\tau^*(\calH) = \nu^*(\calH)$ its fractional vertex-cover number.
+
+For $G \sim G(n, p)$, let
+\[
+\mu_k(n) \;:=\; \Exp\bigl[I_k(G(n, p))\bigr] \;=\; \binom{n}{k} q^{\binom{k}{2}}.
+\]
+Let $\alpha_0(n) \in \mathbb{R}_{> 0}$ be the unique real solution above $2$ of $\frac{\Gamma(n + 1)}{\Gamma(\alpha_0 + 1)\Gamma(n - \alpha_0 + 1)} q^{\alpha_0(\alpha_0 - 1)/2} = 1$, which satisfies the classical expansion
+\begin{equation}\label{eq:alpha0-exp}
+\alpha_0(n) \;=\; 2\log_b n - 2\log_b\log_b n + 2\log_b(e/2) + 1 + O\!\left(\frac{\ln\ln n}{\ln n}\right).
+\end{equation}
+Define the upper integer independence scale $\alpha := \alpha_+(n) := \lfloor \alpha_0(n) \rfloor$ (the unique integer with $\mu_\alpha(n) \ge 1 > \mu_{\alpha + 1}(n)$ for all sufficiently large~$n$), and define the logarithmic phase parameter
+\begin{equation}\label{eq:theta-def}
+\theta(n) \;:=\; \frac{\ln \mu_\alpha(n)}{\ln n} \;\in\; \bigl[0,\, 1 + o(1)\bigr),
+\end{equation}
+so that $\mu_\alpha(n) = n^{\theta(n)}$. As verified in Lemma~\ref{lem:first-moment}, $\theta(n) = (\alpha_0(n) - \alpha)\bigl(1 + O(\frac{\ln\ln n}{\ln n})\bigr)$.
+
+For the fixed-edge random graph $G(n, m)$, we assume $m = m(n) \in \mathbb{Z}_{\ge 0}$ satisfies $p_n := m / \binom{n}{2} = p + O(n^{-2})$ (for example, $m = \lfloor p\binom{n}{2}\rfloor$), and we define $\alpha = \alpha_+(n)$ and $\theta(n)$ using~$p_n$; note that shifting $p$ by $O(n^{-2})$ alters $\mu_\alpha$ by a factor $1 + O((\ln n)^2 / n^2)$ and $\theta(n)$ by $O((\ln n) / n^2)$.
+
+We write \emph{with high probability} (w.h.p.) to mean with probability tending to~$1$ as $n \to \infty$. Throughout the paper, orders $n$ with $\theta(n)$ near $0$ or~$1$ (outside $[\delta, 1 - \delta]$) are excluded from Theorems~\ref{thm:exact-id} and~\ref{thm:clt} and from Corollaries~\ref{cor:integrality-gap} and~\ref{cor:roundup}. Theorems~\ref{thm:exact-id} and~\ref{thm:clt} and Corollary~\ref{cor:roundup} hold for both $G(n, p)$ and $G(n, m)$, whereas Theorem~\ref{thm:iso-failure} and Corollary~\ref{cor:integrality-gap} are stated and proved for $G(n, p)$ only.
+
+\subsection{Main Results}
+
+Our first main theorem gives an exact closed-form rational formula for $\chi_f(G_n)$ across the bulk of every independence-number window.
+
+\begin{theorem}[Exact rational identity for $\chi_f$]\label{thm:exact-id}
+Fix any constant $p \in (0, 1)$ and any $\delta \in (0, 1/4)$, and let $G_n$ denote either $G(n, p)$ or $G(n, m)$ with $m/\binom{n}{2} = p + O(n^{-2})$. Put $K := \lfloor 1/\delta \rfloor + 2$. Along every sequence of integers $n \to \infty$ satisfying $\theta(n) \in [\delta, 1 - \delta]$, we have with high probability:
+\begin{equation}\label{eq:exact-id}
+\chi_f(G_n) \;=\; \frac{n - \nu\bigl(\calH_\alpha(G_n)\bigr)}{\alpha - 1},
+\end{equation}
+with exact equality. In addition, with high probability $\calH_\alpha(G_n)$ is a linear Berge-acyclic hypergraph whose connected components are linear hypertrees of size at most $K - 1$, so $\nu^*(\calH_\alpha(G_n)) = \nu(\calH_\alpha(G_n)) \in \mathbb{Z}_{\ge 0}$; if $\calM_\alpha$ is any maximum matching of $\calH_\alpha(G_n)$, $S_0 := V(\calM_\alpha)$, $G_n' := G_n - S_0$, and $A'$ is the vertex--hyperedge incidence matrix of $\calH_{\alpha - 1}(G_n')$, then $M' := A'(A')^\top$ is positive definite and the explicit primal weight vector
+\[
+w_I \;=\; \begin{cases}
+1 & \text{if } I \in \calM_\alpha,\\
+u_I := \bigl((A')^\top (M')^{-1}\bfone\bigr)_I & \text{if } I \in \calI_{\alpha - 1}(G_n'),\\
+0 & \text{otherwise}
+\end{cases}
+\]
+satisfies $u_I > 0$ strictly for every $I \in \calI_{\alpha - 1}(G_n')$ and achieves the optimum~\eqref{eq:exact-id}.
+\end{theorem}
+
+Theorem~\ref{thm:exact-id} reduces the distributional fluctuations of $\chi_f(G_n)$ to those of the matching number $\nu(\calH_\alpha(G_n))$. Combining this identity with Stein--Chen Poisson approximation for $I_\alpha(G(n, p))$ and an Efron--Stein variance bound for the matching deficit $\Delta\nu := I_\alpha - \nu(\calH_\alpha)$ (the growing-$\alpha$ analogue of Yan's~\cite{Yan2026} fixed-$k$ method) yields a universal Gaussian central limit theorem.
+
+\begin{theorem}[``Zig without zag'' Gaussian CLT and concentration width]\label{thm:clt}
+Fix any constant $p \in (0, 1)$ and any $\delta \in (0, 1/4)$, put $K := \lfloor 1/\delta \rfloor + 2$, and let $G_n$ denote either $G(n, p)$ or $G(n, m)$ with $m/\binom{n}{2} = p + O(n^{-2})$. Along every sequence $n \to \infty$ satisfying $\theta(n) \in [\delta, 1 - \delta]$:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2em]
+\item \emph{Universal Gaussian central limit theorem.}
+\begin{equation}\label{eq:clt}
+\frac{\chi_f(G_n) - \dfrac{n - \Exp\bigl[\nu(\calH_\alpha(G_n))\bigr]}{\alpha - 1}}{\sqrt{\mu_\alpha(n)} / (\alpha - 1)} \;\xrightarrow{d}\; \calN(0, 1).
+\end{equation}
+Letting $\calT_K$ denote the finite set of isomorphism classes of linear hypertrees with $2 \le |E(H)| \le K - 1$ and $N_H(\calH_\alpha)$ the number of copies of $H$ as a subhypergraph of $\calH_\alpha$, there exist deterministic integer M\"obius coefficients $\{c_H : H \in \calT_K\}$ such that in $G(n, p)$,
+\begin{equation}\label{eq:centering}
+\Exp\bigl[\nu(\calH_\alpha(G(n, p)))\bigr] \;=\; \mu_\alpha(n) - \sum_{H \in \calT_K} c_H\,\Exp\bigl[N_H(\calH_\alpha(G(n, p)))\bigr] + O\!\left(n^{-\delta}(\ln n)^4\right),
+\end{equation}
+where $\sum_{H \in \calT_K} c_H\,\Exp[N_H] = O\bigl(n^{2\theta(n) - 1}(\ln n)^2\bigr)$ (which is $o(1)$ when $\theta < 1/2$, $o(\sqrt{\mu_\alpha})$ when $\theta < 2/3$, and strictly dominates $\sqrt{\mu_\alpha}$ when $\theta > 2/3$). In $G(n, m)$, the centering $\Exp[\nu(\calH_\alpha(G(n, m)))]$ differs from $\Exp[\nu(\calH_\alpha(G(n, p_n)))]$ by $O(n^{\theta(n) - 1}(\ln n)^2) = o(\sqrt{\mu_\alpha(n)})$.
+
+\item \emph{Monotone concentration width.} For every $\theta(n) \in [\delta, 1 - \delta]$, the typical (interquartile or constant-probability) fluctuation width of $\chi_f(G_n)$ is
+\begin{equation}\label{eq:width}
+w_f(n) \;=\; \Theta\!\left(\frac{\sqrt{\mu_\alpha(n)}}{\ln n}\right) \;=\; \Theta\!\left(\frac{n^{\theta(n)/2}}{\ln n}\right).
+\end{equation}
+In particular, at $p = 1/2$ (where Chan~\cite{Chan2026} establishes the zigzag fluctuation exponent $\frac{1}{2}\max\{\theta, 1 - \theta\}$ for $\chi(G(n, 1/2))$), the fractional chromatic number has no ``zag'' below $\theta = 1/2$: at $\theta(n) = \delta$, $\chi_f(G(n, 1/2))$ has width $\Theta(n^{\delta/2}/\ln n)$ whereas $\chi(G(n, 1/2))$ has width $n^{(1 - \delta)/2 + o(1)}$, making $\chi_f$ narrower than $\chi$ by a factor of $n^{1/2 - \delta + o(1)}$.
+\end{enumerate}
+\end{theorem}
+
+The absence of a zag below $\theta = 1/2$ has a clear structural explanation. For $\chi(G(n, 1/2))$ at small~$\theta$, integer colourings must pack vertex-disjoint $(\alpha - 1)$-sets over almost the whole graph, encountering an integer-packing bottleneck driven by the variance of $I_{\alpha - 1}$ and yielding width $n^{(1 - \theta)/2 + o(1)}$. In the LP relaxation~\eqref{eq:chif-primal}, by contrast, fractional weights on $\calH_{\alpha - 1}(G_n')$ smooth out the local degree fluctuations of $\calH_{\alpha - 1}(G_n')$ completely whenever $A' u = \bfone$ admits a nonnegative solution, leaving only the fluctuation of $\nu(\calH_\alpha(G_n))$ on scale $\sqrt{\mu_\alpha} = n^{\theta/2}$.
+
+It is natural to ask how far below $\theta(n) \ge \delta$ the exact identity~\eqref{eq:exact-id} persists. Our third theorem gives a one-sided failure bound in $G(n, p)$ at the universal isolated-vertex threshold $\mu_\alpha = e^{-2}\ln n$.
+
+\begin{theorem}[One-sided failure below the isolated-vertex threshold in $G(n, p)$]\label{thm:iso-failure}
+Fix any constant $p \in (0, 1)$ and any constant $c \in (0, e^{-2})$. Along any sequence $n \to \infty$ with $\mu_\alpha(n) = (c + o(1))\ln n$, the hypergraph $\calH_{\alpha - 1}(G(n, p))$ contains $Z_0 = n^{1 - c e^2 + o(1)} \to \infty$ isolated vertices with high probability, and
+\begin{equation}\label{eq:iso-failure}
+\chi_f\bigl(G(n, p)\bigr) - \frac{n - \nu\bigl(\calH_\alpha(G(n, p))\bigr)}{\alpha - 1} \;\ge\; \frac{n^{1 - c e^2 + o(1)}}{(\alpha - 1)(\alpha - 2)} \;\to\; +\infty \qquad \text{w.h.p.}
+\end{equation}
+\end{theorem}
+
+As shown in Lemma~\ref{lem:first-moment}, $\mu_\alpha = e^{-2}\ln n$ is the sharp threshold for the disappearance of isolated vertices in $\calH_{\alpha - 1}(G(n, p))$ for every constant $p \in (0, 1)$, because the expected vertex degree $\bar d$ satisfies $\bar d / \mu_\alpha \to e^2$ universally as $\theta(n) \to 0^+$. We emphasize that Theorem~\ref{thm:iso-failure} is a \emph{one-sided} failure threshold for~\eqref{eq:exact-id}, not a two-sided sharp threshold: the region between $\mu_\alpha = e^{-2}\ln n$ and $\mu_\alpha = n^\delta$ remains open.
+
+Pairing the fractional colouring rate $n/\chi_f(G(n, p)) = \alpha - 1 + o(1)$ with Heckel's exact asymptotic formula for $\chi(G(n, p))$~\cite[Theorem~1]{Heckel2018} yields the exact periodic integrality gap of the chromatic number LP relaxation across all constant $p \in (0, 1)$.
+
+\begin{corollary}[Periodic integrality gap via Heckel~\cite{Heckel2018}]\label{cor:integrality-gap}
+Fix any constant $p \in (0, 1)$, set $b := 1/(1 - p)$, and define
+\[
+\gamma(n) \;:=\; 2\log_b n - 2\log_b\log_b n - 2\log_b 2, \qquad \Delta(n) \;:=\; \gamma(n) - \lfloor \gamma(n) \rfloor \;\in\; [0, 1).
+\]
+Let $x_0(n) \in [0, \Delta(n)]$ be the smallest nonnegative solution of Heckel's inequality~\cite[Theorem~1]{Heckel2018}:
+\begin{equation}\label{eq:heckel-eq}
+\bigl(1 - \Delta(n) + x\bigr)\log_b\bigl(1 - \Delta(n) + x\bigr) + \frac{\bigl(\Delta(n) - x\bigr)\bigl(1 - \Delta(n)\bigr)}{2} \;\le\; 0.
+\end{equation}
+Then for every fixed $\delta \in (0, 1/4)$ and every sequence $n \to \infty$ with $\theta(n) \in [\delta, 1 - \delta]$, with high probability in $G(n, p)$,
+\begin{equation}\label{eq:integrality-gap}
+\chi\bigl(G(n, p)\bigr) - \chi_f\bigl(G(n, p)\bigr) \;=\; \frac{2\log_b e - \theta(n) + x_0(n) + o(1)}{4(\log_b n)^2}\,n.
+\end{equation}
+In particular, across Heckel's critical density $p_c := 1 - e^{-2} \approx 0.864665$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item \emph{Subcritical and critical densities ($0 < p \le 1 - e^{-2}$, including $p = 1/2$):} $x_0(n) \equiv 0$ identically, $2\log_b e \ge 1 > \theta(n)$, and
+\begin{equation}\label{eq:gap-subcrit}
+\chi\bigl(G(n, p)\bigr) - \chi_f\bigl(G(n, p)\bigr) \;=\; \frac{2\log_b e - \theta(n) + o(1)}{4(\log_b n)^2}\,n \qquad \text{w.h.p.}
+\end{equation}
+At $p = 1/2$, the numerator $2\log_2 e - \theta(n) = \frac{2}{\ln 2} - \theta(n)$ oscillates across $(1.88539, 2.88539)$.
+\item \emph{Supercritical densities ($1 - e^{-2} < p < 1$):} Put $\theta_c(p) := 2\log_b e \in (0, 1)$.
+\begin{itemize}[leftmargin=1.5em]
+\item Along any sequence with $\theta(n) \in [\delta,\, \theta_c(p) - \delta]$, the numerator $2\log_b e - \theta(n) + x_0(n)$ is bounded below by~$\delta$ (note that $x_0(n)$ can be strictly positive on this interval), giving a macroscopic $\Theta(n/(\log_b n)^2)$ gap; as $\theta \uparrow \theta_c(p)$, the coefficient $\frac{2\log_b e - \theta + x_0}{4}$ tends to~$0$ continuously.
+\item Along any sequence with $\theta(n) \in [\theta_c(p) + \delta,\, 1 - \delta]$, Heckel's Case~3 collapse gives $x_0(n) = \Delta(n) = \theta(n) - 2\log_b e + o(1)$, so the leading term cancels and
+\begin{equation}\label{eq:gap-collapse}
+\chi\bigl(G(n, p)\bigr) - \chi_f\bigl(G(n, p)\bigr) \;=\; o\!\left(\frac{n}{(\log_b n)^2}\right) \qquad \text{w.h.p.}
+\end{equation}
+\end{itemize}
+\end{enumerate}
+\end{corollary}
+
+The critical density $p_c = 1 - e^{-2}$ and the Case~3 collapse mechanism $x_0 = \Delta$ are due to Heckel~\cite{Heckel2018}. We note that Corollary~\ref{cor:integrality-gap} does not require the full zero-error exactness of Theorem~\ref{thm:exact-id}: uniform weights $1/\min_v d_v$ on $\calI_{\alpha - 1}(G(n, p))$, combined with degree concentration and Lemma~\ref{lem:lp-duality}(1), already yield $n/\chi_f(G(n, p)) = \alpha - 1 + o(1)$.
+
+By contrast, using the full exact identity of Theorem~\ref{thm:exact-id} alongside our companion saturated-phase chromatic theorem~\cite{KurzChi2026} upgrades the $o(n/(\log_b n)^2)$ collapse in Corollary~\ref{cor:integrality-gap}(2) to an integrality gap strictly below~$1$ in both random graph models.
+
+\begin{corollary}[Integer round-up $\chi(G) = \lceil \chi_f(G) \rceil$ in the saturated phase]\label{cor:roundup}
+Fix $p > 1 - e^{-2}$, put $H := -1/\ln(1 - p) = \log_b e$ (so $0 < 2H < 1$), and fix a compact subset $X \subset (2H, 1)$. Let $G_n$ be either $G(n, p)$ or $G(n, m)$ with $m = \lfloor p\binom{n}{2}\rfloor$. Along integers $n \to \infty$ with $x_n := \ln\mu_a(n)/\ln n \in X$ (where $a$ is the largest integer with $\mu_a(n) \ge 1/\ln\ln n$, agreeing with $\alpha = \alpha_+(n)$ and $x_n = \theta(n)$ for all sufficiently large~$n$ on~$X$), conditional on the companion saturated-phase theorem for $\chi(G_n)$ in~\cite{KurzChi2026}, we have
+\begin{equation}\label{eq:roundup}
+\chi(G_n) \;=\; \bigl\lceil \chi_f(G_n) \bigr\rceil \qquad \text{w.h.p.}
+\end{equation}
+\end{corollary}
+
+Corollary~\ref{cor:roundup} shows a sharp transition across Heckel's critical density $p_c = 1 - e^{-2}$: for $p < 1 - e^{-2}$, Corollary~\ref{cor:integrality-gap}(1) gives a macroscopic $\Theta(n/(\ln n)^2)$ integrality gap throughout the interior of every window, whereas for $p > 1 - e^{-2}$ on any compact subset of the saturated phase $(2H, 1)$, the integrality gap drops below~$1$ and $\chi(G_n)$ equals the exact integer ceiling of $\chi_f(G_n)$ with high probability.
+
+Finally, as discussed in Section~\ref{sec:collar}, for growing uniformity $k = \alpha - 1 = \Theta(\ln n)$ the ratio of hyperedges to vertices $I_{\alpha - 1}/n$ stays $\Theta(1)$ at the isolated-vertex threshold $\mu_\alpha = e^{-2}\ln n$, motivating the following heuristic conjecture for the collar transition.
+
+\begin{conjecture}[Polytope collar threshold]\label{conj:collar}
+For every fixed $p \in (0, 1)$ and $b = 1/(1 - p)$, the exact rational identity $\chi_f(G(n, p)) = \frac{n - \nu(\calH_\alpha(G(n, p)))}{\alpha - 1}$ has a threshold at $\mu_\alpha(n) = c_*(p)\ln n$, where
+\begin{equation}\label{eq:c-star}
+c_*(p) \;:=\; \max\!\left(e^{-2},\; \frac{4}{e^2 \ln b}\right) \;=\; \begin{cases}
+\dfrac{4}{e^2 \ln(1/(1 - p))} & \text{if } 0 < p < 1 - e^{-4},\\[8pt]
+e^{-2} & \text{if } 1 - e^{-4} \le p < 1.
+\end{cases}
+\end{equation}
+\end{conjecture}
+
+\subsection{Proof Overview and Organization}
+
+A naive attempt to prove Theorem~\ref{thm:exact-id} by conditioning on $\calH_\alpha(G)$ and deleting $S_0 = V(\calM_\alpha)$ runs into an immediate obstacle: the event $\{I_\alpha(G') = 0\}$ has exponentially small probability $\exp(-\Theta(n^\theta))$, so conditional bounds on $G' = G - S_0$ cannot be transferred by union bounding over $\calH_\alpha(G)$. We bypass conditioning on $\calH_\alpha(G)$ completely by working throughout on the unconditioned graph $G \sim G(n, p)$, establishing every degree, codegree, and spectral event with failure probability $O(n^{-3}(\ln n)^{O(1)})$ (which simultaneously enables Pittel's $O(n)$ transfer to $G(n, m)$).
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Section~\ref{sec:prelim}} establishes the exact first-moment asymptotics (Lemma~\ref{lem:first-moment}) and the deterministic LP duality framework (Lemma~\ref{lem:lp-duality}), which produces both the universal lower bound, the isolated-vertex improvement, and the exact primal certificate criterion $A' u = \bfone_{V'}$, $u \ge 0$.
+\item \textbf{Section~\ref{sec:h-alpha}} analyzes $\calH_\alpha(G_n)$: Lemma~\ref{lem:h-alpha-tree} proves Berge-acyclic hypertree structure and $\nu^* = \nu$ up to size $K - 1 = \lfloor 1/\delta \rfloor + 1$; Lemma~\ref{lem:poisson} proves $d_{\mathrm{TV}}(I_\alpha, \Pois(\mu_\alpha)) = O(n^{-1}(\ln n)^4)$; Lemma~\ref{lem:efron-stein} proves $\Var(\Delta\nu) = o(\mu_\alpha)$ via a direct Efron--Stein edge-resampling bound together with the exact M\"obius centering formula~\eqref{eq:centering} via a deterministic BFS witness truncation; and Lemma~\ref{lem:gnm-coupling} couples $G(n, m)$ and $G(n, p_n)$ monotonically for the CLT.
+\item \textbf{Section~\ref{sec:deg}} establishes uniform degree concentration and zero-conditioning $S_0$-deletion: Lemma~\ref{lem:jr-tail} gives a self-contained recursive factorial-moment upper-tail inequality avoiding $c^{\binom{k}{2}}$ blowup; Lemma~\ref{lem:deg-conc} proves uniform bounded overlap $\calG_D(v)$ ($D = O((\ln n)^4)$), uniform concentration of $d_v$, and the max-codegree bound $\max_{u \neq v} M_{uv} = O((\ln n)^4)$ via Hoeffding concentration of common non-neighbourhoods; and Lemma~\ref{lem:s0-deletion} bounds $\Delta d_v$ by conditioning on $G - v$ (using $S_0 \subseteq S_{-v}$) and bounds the deletion matrix $\Delta C$ via a one-line Schur test, retaining the $\theta$-dependent rate $O(n^{\theta - 1}(\ln n)^3 + n^{-\theta}(\ln n)^7)$.
+\item \textbf{Section~\ref{sec:spectral}} bounds the spectral norm of the centered codegree matrix $\tilde C$ on unconditioned $G(n, p)$ using an exact algebraic Venn-diagram quadratic energy identity (Lemma~\ref{lem:venn}), a universal connected-cluster expectation bound (Lemma~\ref{lem:cluster}), and a fixed-$2r$ trace Markov inequality (Lemma~\ref{lem:trace}).
+\item \textbf{Section~\ref{sec:proof-main}} proves Theorems~\ref{thm:exact-id} and~\ref{thm:clt} by reducing $M' x = \bfone$ via Sherman--Morrison to $(I_{n'} + E) w = \bfone$, applying the exact identity $(E\bfone)_v = (\alpha - 1)\delta'_v$, and bounding $\|w - \bfone\|_\infty = o(1)$ via a fixed-depth finite Neumann expansion.
+\item \textbf{Section~\ref{sec:collar}} proves Theorem~\ref{thm:iso-failure}, explains the heuristic motivation for Conjecture~\ref{conj:collar} in contrast to fixed-uniformity results of Krivelevich~\cite{Krivelevich1996} and Devlin--Kahn~\cite{DevlinKahn2017}, and proves Corollaries~\ref{cor:integrality-gap} and~\ref{cor:roundup}.
+\item \textbf{Section~\ref{sec:verification}} presents the non-circular computational audit (including exact certificates on real $G(n, p)$ graphs up to $n = 100{,}000$) and describes the companion Lean~4.37.0 formalization.
+\end{itemize}
+
+% =====================================================================
+\section{First-Moment Asymptotics and Deterministic LP Duality}
+\label{sec:prelim}
+% =====================================================================
+
+We begin with the exact first-moment relations between $\mu_\alpha$, $\mu_{\alpha + 1}$, and the expected vertex degree $\bar d$ of $\calH_{\alpha - 1}(G(n, p))$, followed by the deterministic linear-programming duality lemma that underpins all of our upper and lower bounds.
+
+\begin{lemma}[Exact degree, step-ratio, and phase relations]\label{lem:first-moment}
+Fix $p \in (0, 1)$, put $q := 1 - p$ and $b := 1/q$, and let $\alpha = \alpha_+(n)$ satisfy $\mu_\alpha(n) = n^{\theta(n)}$ with $\theta(n) \in [0,\, 1 - \frac{2\ln\ln n}{\ln n}]$ (or more generally $\mu_\alpha = \omega(1)$ and $\mu_{\alpha + 1} = o(1)$). Then:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item $q^{\alpha - 1} \;=\; \left(\dfrac{\alpha}{en}\right)^2 b^{\theta(n)}\!\left(1 + O\!\left(\dfrac{\ln\ln n}{\ln n}\right)\right)$.
+\item The expected vertex degree in $\calH_{\alpha - 1}(G(n, p))$ satisfies
+\begin{equation}\label{eq:dbar-id}
+\bar d \;:=\; \binom{n - 1}{\alpha - 2} q^{\binom{\alpha - 1}{2}} \;=\; \frac{\alpha - 1}{n}\,\mu_{\alpha - 1} \;=\; e^2 (1 - p)^{\theta(n)}\mu_\alpha\!\left(1 + O\!\left(\frac{\ln\ln n}{\ln n}\right)\right).
+\end{equation}
+In particular, whenever $\theta(n) \to 0^+$ (for instance, when $\mu_\alpha = c\ln n$), $\bar d / \mu_\alpha \to e^2 \approx 7.389056$ universally for every $p \in (0, 1)$.
+\item $\mu_{\alpha + 1} \;=\; \dfrac{\alpha}{e^2}(1 - p)^{1 - \theta(n)} n^{\theta(n) - 1}\!\left(1 + O\!\left(\dfrac{\ln\ln n}{\ln n}\right)\right)$.
+\item $\alpha \;=\; \alpha_0(n) - \theta(n) + O\!\left(\dfrac{\ln\ln n}{\ln n}\right) \;=\; \gamma(n) + 2\log_b e + 1 - \theta(n) + O\!\left(\dfrac{\ln\ln n}{\ln n}\right)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By~\eqref{eq:alpha0-exp}, $\alpha = \frac{2\ln n}{\ln b}\bigl(1 + O(\frac{\ln\ln n}{\ln n})\bigr)$. Applying Stirling's formula to $\mu_\alpha = \binom{n}{\alpha} q^{\binom{\alpha}{2}}$,
+\[
+\mu_\alpha \;=\; \frac{n^\alpha}{\alpha!}\,q^{\alpha(\alpha - 1)/2}\!\left(1 + O\!\left(\frac{\alpha^2}{n}\right)\right) \;=\; \frac{1}{\sqrt{2\pi\alpha}}\left(\frac{en}{\alpha}\right)^\alpha q^{\alpha(\alpha - 1)/2}\!\left(1 + O\!\left(\frac{1}{\alpha}\right)\right).
+\]
+Raising both sides to the power $2/\alpha$ yields
+\[
+\left(\frac{en}{\alpha}\right)^2 q^{\alpha - 1} \;=\; (2\pi\alpha)^{1/\alpha}\,\mu_\alpha^{2/\alpha}\!\left(1 + O\!\left(\frac{1}{\alpha^2}\right)\right).
+\]
+Here $(2\pi\alpha)^{1/\alpha} = \exp\bigl(\frac{\ln(2\pi\alpha)}{\alpha}\bigr) = 1 + O\bigl(\frac{\ln\ln n}{\ln n}\bigr)$, and
+\begin{align*}
+\mu_\alpha^{2/\alpha}
+&\;=\; \exp\!\left(\frac{2\theta(n)\ln n}{\frac{2\ln n}{\ln b}\bigl(1 + O(\frac{\ln\ln n}{\ln n})\bigr)}\right)
+\;=\; \exp\!\left(\theta(n)\ln b + O\!\left(\frac{\ln\ln n}{\ln n}\right)\right)\\
+&\;=\; b^{\theta(n)}\!\left(1 + O\!\left(\frac{\ln\ln n}{\ln n}\right)\right).
+\end{align*}
+Rearranging gives~(1). For~(2), using $\mu_{\alpha - 1} = \frac{\alpha}{n - \alpha + 1} q^{-(\alpha - 1)} \mu_\alpha$ together with~(1),
+\[
+\bar d \;=\; \frac{\alpha - 1}{n}\,\frac{\alpha}{n - \alpha + 1}\,q^{-(\alpha - 1)}\mu_\alpha \;=\; \frac{\alpha(\alpha - 1)}{n^2}\left(\frac{en}{\alpha}\right)^2 b^{-\theta(n)}\mu_\alpha\!\left(1 + O\!\left(\frac{\ln\ln n}{\ln n}\right)\right),
+\]
+which simplifies to~\eqref{eq:dbar-id} since $b^{-1} = 1 - p$. For~(3),
+\begin{align*}
+\mu_{\alpha + 1}
+&\;=\; \frac{n - \alpha}{\alpha + 1}\,q\cdot q^{\alpha - 1}\mu_\alpha
+\;=\; \frac{\alpha}{e^2 n}\,q\,b^{\theta(n)}\mu_\alpha\!\left(1 + O\!\left(\frac{\ln\ln n}{\ln n}\right)\right)\\
+&\;=\; \frac{\alpha}{e^2}(1 - p)^{1 - \theta(n)} n^{\theta(n) - 1}\!\left(1 + O\!\left(\frac{\ln\ln n}{\ln n}\right)\right).
+\end{align*}
+Finally, for~(4), the smooth log-expectation $f(x) := \ln\bigl(\frac{\Gamma(n + 1)}{\Gamma(x + 1)\Gamma(n - x + 1)} q^{x(x - 1)/2}\bigr)$ has derivative $f'(x) = \ln n - \ln x - (x - \frac{1}{2})\ln b + O(1/x) = -\ln n + O(\ln\ln n)$ uniformly on $[\alpha, \alpha_0(n)]$. Since $f(\alpha_0(n)) = 0$ and $f(\alpha) = \theta(n)\ln n$, the mean value theorem gives $\theta(n) = (\alpha_0(n) - \alpha)\bigl(1 + O(\frac{\ln\ln n}{\ln n})\bigr)$. Combining this with~\eqref{eq:alpha0-exp} and $\gamma(n) = \alpha_0(n) - 2\log_b e - 1 + O(\frac{\ln\ln n}{\ln n})$ proves~(4).
+\end{proof}
+
+We now prove the deterministic LP duality lemma. Note that it makes no probabilistic assumptions and holds for every finite graph with $\alpha(G) \le \alpha$.
+
+\begin{lemma}[Universal deterministic lower bound and exact primal certificate]\label{lem:lp-duality}
+Let $G = (V, E)$ be any finite graph on $n$ vertices with independence number $\alpha(G) \le \alpha$, where $\alpha \ge 3$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item \emph{Universal lower bound:}
+\begin{equation}\label{eq:det-lb}
+\chi_f(G) \;\ge\; \frac{n - \nu^*\bigl(\calH_\alpha(G)\bigr)}{\alpha - 1}.
+\end{equation}
+\item \emph{Improved isolated-vertex lower bound:} Let $I_0 := \{v \in V : \deg_{\calH_{\alpha - 1}(G)}(v) = 0\}$ (every $v \in I_0$ also satisfies $\deg_{\calH_\alpha(G)}(v) = 0$). Then
+\begin{equation}\label{eq:iso-lb}
+\chi_f(G) \;\ge\; \frac{n - \nu^*\bigl(\calH_\alpha(G)\bigr)}{\alpha - 1} + \frac{|I_0|}{(\alpha - 1)(\alpha - 2)}.
+\end{equation}
+\item \emph{Exact primal certificate:} Suppose $\nu^*(\calH_\alpha(G)) = \nu(\calH_\alpha(G))$, let $\calM_\alpha$ be a maximum matching of $\calH_\alpha(G)$ with $S_0 := \bigcup_{A \in \calM_\alpha} A$, and let $G' := G - S_0$ on $V' := V \setminus S_0$. If the vertex--hyperedge incidence matrix $A'$ of $\calH_{\alpha - 1}(G')$ admits a nonnegative vector $u \in \mathbb{R}_{\ge 0}^{\calI_{\alpha - 1}(G')}$ satisfying $A' u = \bfone_{V'}$, then
+\begin{equation}\label{eq:exact-cert}
+\chi_f(G) \;=\; \frac{n - \nu\bigl(\calH_\alpha(G)\bigr)}{\alpha - 1}.
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By LP duality for hypergraph matchings,
+\[
+\nu^*\bigl(\calH_\alpha(G)\bigr) \;=\; \tau^*\bigl(\calH_\alpha(G)\bigr) \;:=\; \min\!\left\{\sum_{v \in V} z_v \;:\; z \in [0, 1]^V,\; \sum_{v \in A} z_v \ge 1 \text{ for all } A \in \calI_\alpha(G)\right\}.
+\]
+Choose an optimal fractional vertex cover $z \in [0, 1]^V$ of $\calH_\alpha(G)$. Because no $A \in \calI_\alpha(G)$ contains any vertex of $I_0$ (otherwise deleting one vertex of $A \setminus \{v\}$ would give an $(\alpha - 1)$-independent set containing~$v$), we may take $z_v = 0$ for all $v \in I_0$. Define $y \in [0, 1]^V$ by
+\[
+y_v \;:=\; \begin{cases}
+\dfrac{1}{\alpha - 2} & \text{if } v \in I_0,\\[8pt]
+\dfrac{1 - z_v}{\alpha - 1} & \text{if } v \notin I_0.
+\end{cases}
+\]
+We verify that $y$ is feasible for the dual program~\eqref{eq:chif-dual}, i.e., $\sum_{v \in B} y_v \le 1$ for every $B \in \calI(G)$:
+\begin{itemize}[leftmargin=1.5em]
+\item If $B \cap I_0 \neq \emptyset$, then $|B| \le \alpha - 2$ (otherwise $B$ would contain an $(\alpha - 1)$-independent set meeting $I_0$). Since $y_v \le \frac{1}{\alpha - 2}$ for every $v \in V$, we have $\sum_{v \in B} y_v \le \frac{|B|}{\alpha - 2} \le 1$.
+\item If $B \cap I_0 = \emptyset$ and $|B| \le \alpha - 1$, then $y_v \le \frac{1}{\alpha - 1}$ on $B$, so $\sum_{v \in B} y_v \le \frac{|B|}{\alpha - 1} \le 1$.
+\item If $B \cap I_0 = \emptyset$ and $|B| = \alpha$, then $B \in \calI_\alpha(G)$, so $\sum_{v \in B} z_v \ge 1$ and $\sum_{v \in B} y_v = \frac{\alpha - \sum_{v \in B} z_v}{\alpha - 1} \le 1$.
+\end{itemize}
+Since $\alpha(G) \le \alpha$, this exhausts all $B \in \calI(G)$. Dual feasibility gives
+\[
+\chi_f(G) \;\ge\; \sum_{v \in V} y_v \;=\; \frac{|I_0|}{\alpha - 2} + \frac{n - |I_0| - \sum_{v \in V} z_v}{\alpha - 1} \;=\; \frac{n - \nu^*\bigl(\calH_\alpha(G)\bigr)}{\alpha - 1} + \frac{|I_0|}{(\alpha - 1)(\alpha - 2)},
+\]
+establishing both~\eqref{eq:iso-lb} and~\eqref{eq:det-lb}.
+
+For~(3), set $w_A := 1$ for $A \in \calM_\alpha$, $w_B := u_B \ge 0$ for $B \in \calI_{\alpha - 1}(G')$, and $w_I := 0$ for all other $I \in \calI(G)$. Every $v \in S_0$ is covered with weight $1$ by its unique $A \in \calM_\alpha$, and every $v \in V'$ is covered with weight $(A' u)_v = 1$. Since every $B \in \calI_{\alpha - 1}(G')$ has cardinality $\alpha - 1$, summing $(A' u)_v = 1$ over $v \in V'$ yields $(\alpha - 1)\sum_{B \in \calI_{\alpha - 1}(G')} u_B = |V'| = n - \alpha\,\nu(\calH_\alpha(G))$. Thus the primal objective value is
+\[
+\sum_{I \in \calI(G)} w_I \;=\; \nu\bigl(\calH_\alpha(G)\bigr) + \frac{n - \alpha\,\nu\bigl(\calH_\alpha(G)\bigr)}{\alpha - 1} \;=\; \frac{n - \nu\bigl(\calH_\alpha(G)\bigr)}{\alpha - 1},
+\]
+which matches~\eqref{eq:det-lb} whenever $\nu^*(\calH_\alpha(G)) = \nu(\calH_\alpha(G))$.
+\end{proof}
+
+% =====================================================================
+\section{Structure of \texorpdfstring{$\calH_\alpha(G)$}{H\_alpha(G)}, Poisson Limit, and Efron--Stein Variance}
+\label{sec:h-alpha}
+% =====================================================================
+
+Throughout this section we fix $p \in (0, 1)$, $\delta \in (0, 1/4)$, and $\theta(n) \in [\delta, 1 - \delta]$, and put $K := \lfloor 1/\delta \rfloor + 2$. Observe that
+\begin{equation}\label{eq:K-margin}
+(K - 1)\delta \;=\; \bigl(\lfloor 1/\delta \rfloor + 1\bigr)\delta \;=:\; 1 + \kappa, \qquad \kappa \;>\; 0,
+\end{equation}
+so that for every $\theta \in [\delta, 1 - \delta]$, $\theta - (K - 1)(1 - \theta) \le 1 - \delta - (1 + \kappa) = -\delta - \kappa < -\delta$.
+
+\begin{lemma}[Linear Berge-acyclic hypertree structure of $\calH_\alpha$]\label{lem:h-alpha-tree}
+Let $G_n$ denote either $G(n, p)$ or $G(n, m)$ with $p_n := m/\binom{n}{2} = p + O(n^{-2})$, and let $\calE_{\mathrm{tree}}$ be the event that:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item $I_{\alpha + 1}(G_n) = 0$;
+\item $\calH_\alpha(G_n)$ is linear, i.e., every two distinct $A, B \in \calI_\alpha(G_n)$ satisfy $|A \cap B| \le 1$;
+\item $\calH_\alpha(G_n)$ contains no Berge cycle of any length $L \ge 3$;
+\item every connected component of $\calH_\alpha(G_n)$ is a linear hypertree with at most $K - 1$ hyperedges.
+\end{enumerate}
+Then $\Prob(\calE_{\mathrm{tree}}^c) = O\bigl(n^{-\delta}(\ln n)^4\bigr)$, and on $\calE_{\mathrm{tree}}$ the hypergraph $\calH_\alpha(G_n)$ is totally balanced, so $\nu^*(\calH_\alpha(G_n)) = \nu(\calH_\alpha(G_n)) \in \mathbb{Z}_{\ge 0}$.
+\end{lemma}
+
+\begin{proof}
+In $G(n, m)$ with $N := \binom{n}{2}$, the probability that any fixed set of $e \ge 1$ vertex pairs are all non-edges satisfies
+\begin{equation}\label{eq:gnm-mono}
+q_m(e) \;=\; \frac{\binom{N - e}{m}}{\binom{N}{m}} \;=\; \prod_{j = 0}^{e - 1}\frac{N - m - j}{N - j} \;\le\; \left(\frac{N - m}{N}\right)^e \;=\; (1 - p_n)^e.
+\end{equation}
+Consequently, every first-moment upper bound on non-edge subgraph counts proved in $G(n, p_n)$ holds verbatim in $G(n, m)$. We therefore bound (1)--(4) in $G(n, p)$.
+
+\emph{(1) No $(\alpha + 1)$-sets.} By Lemma~\ref{lem:first-moment}(3), $\Exp[I_{\alpha + 1}] = O(n^{\theta - 1}\ln n) = O(n^{-\delta}\ln n)$.
+
+\emph{(2) Linearity.} For $1 \le r \le \alpha - 1$, let $P_r$ denote the number of unordered pairs $\{A, B\} \subset \calI_\alpha(G)$ with $|A \cap B| = r$. Put $s := \alpha - r \in \{1, \dots, \alpha - 2\}$. Then $\Exp[P_{\alpha - s}] = \frac{1}{2}\mu_\alpha T(s)$, where
+\[
+T(s) \;:=\; \binom{\alpha}{s}\binom{n - \alpha}{s} q^{s\alpha - \binom{s + 1}{2}}.
+\]
+The consecutive term ratios satisfy
+\[
+\frac{T(s + 1)}{T(s)} \;=\; \frac{(\alpha - s)(n - \alpha - s)}{(s + 1)^2}\,q^{\alpha - (s + 1)},
+\]
+so the second ratio is
+\[
+\frac{T(s + 1)/T(s)}{T(s)/T(s - 1)} \;=\; \frac{\alpha - s}{\alpha - s + 1}\cdot \frac{n - \alpha - s}{n - \alpha - s + 1}\cdot \left(\frac{s}{s + 1}\right)^2 b.
+\]
+Since $b > 1$ is fixed, choose fixed integers $s_0 = s_0(b) \ge 1$ and $r_0 = r_0(b) \ge 2$ such that $(\frac{s_0}{s_0 + 1})^2 \cdot \frac{r_0}{r_0 + 1} > \frac{1 + b^{-1}}{2}$. Then for all sufficiently large $n$ and every $s \in [s_0,\, \alpha - r_0]$, the second ratio exceeds~$1$, so $s \mapsto \ln T(s)$ is strictly convex on $[s_0,\, \alpha - r_0]$ and hence maximized at its endpoints $s = s_0$ and $s = \alpha - r_0$.
+\begin{itemize}[leftmargin=1.5em]
+\item For each fixed $1 \le s \le s_0$ (small~$s$), Lemma~\ref{lem:first-moment}(1) gives $q^{s\alpha - \binom{s + 1}{2}} = O_p\bigl((\alpha^2 / n^2)^s\bigr)$ and $\binom{\alpha}{s}\binom{n - \alpha}{s} = O_p((\alpha n)^s)$, so $\frac{1}{2}\mu_\alpha T(s) = O_p(\mu_\alpha (\alpha^3 / n)^s) = O_p(n^{\theta - 1}(\ln n)^3)$.
+\item For each fixed $2 \le r = \alpha - s \le r_0$ (small overlap~$r$), writing $\Exp[P_r] = \frac{1}{2}\mu_\alpha^2 \frac{\binom{\alpha}{r}\binom{n - \alpha}{\alpha - r}}{\binom{n}{\alpha}} b^{\binom{r}{2}}$ gives $\Exp[P_r] = O_p\bigl(\mu_\alpha^2 (\alpha^2 / n)^r\bigr) = O_p\bigl(n^{2\theta - 2}(\ln n)^4\bigr)$.
+\end{itemize}
+Summing over $s \in [1, s_0)$, $[s_0, \alpha - r_0]$, and $(\alpha - r_0, \alpha - 2]$ yields
+\begin{equation}\label{eq:linearity-sum}
+\sum_{r = 2}^{\alpha - 1} \Exp[P_r] \;=\; O\!\left(\bigl(n^{\theta - 1} + n^{2\theta - 2}\bigr)(\ln n)^4\right) \;=\; O\!\left(n^{-\delta}(\ln n)^4\right).
+\end{equation}
+
+\emph{(3) No Berge cycles.} If a linear hypergraph contains a Berge cycle, let $L \ge 3$ be the length of a shortest Berge cycle $(A_1, \dots, A_L)$ with distinct cycle vertices $v_i \in A_i \cap A_{i + 1}$ (indices modulo~$L$). Minimality forces $A_i \cap A_j = \emptyset$ for all non-adjacent $i, j$, and linearity ensures that the $L$ edge sets $\binom{A_1}{2}, \dots, \binom{A_L}{2}$ are pairwise disjoint, so the simultaneous non-edge probability is $q^{L\binom{\alpha}{2}}$. Choosing $v_1, \dots, v_L$ in at most $n^L$ ways and the $\alpha - 2$ private vertices of each $A_i$ in at most $\binom{n}{\alpha - 2}$ ways (dividing by $2L$ for dihedral symmetry), and noting that $n\binom{n}{\alpha - 2}q^{\binom{\alpha}{2}} = (1 + o(1))\frac{\alpha^2 \mu_\alpha}{n}$, we obtain
+\begin{align*}
+\sum_{L = 3}^{n} \Exp[\#\text{minimal Berge } L\text{-cycles}]
+&\;\le\; \sum_{L = 3}^{\infty} \frac{1}{2L}\left(\frac{2\alpha^2 \mu_\alpha}{n}\right)^L
+\;=\; O\!\left(\left(\frac{\alpha^2 \mu_\alpha}{n}\right)^3\right)
+\;=\; O\!\left(n^{-3\delta}(\ln n)^6\right).
+\end{align*}
+
+\emph{(4) Bounded component size.} In a linear Berge-acyclic hypergraph, any connected component with at least $K$ hyperedges contains a linear $K$-hypertree $T$ on $K(\alpha - 1) + 1$ vertices with $K$ pairwise edge-disjoint cliques $\binom{A_i}{2}$. Growing $T$ edge by edge (choosing $A_1$ in $\binom{n}{\alpha}$ ways, and for $j = 2, \dots, K$ choosing one of at most $(j - 1)\alpha$ existing vertices and $\alpha - 1$ new vertices, dividing by $K!$) and using $\binom{n}{\alpha - 1}q^{\binom{\alpha}{2}} = (1 + o(1))\frac{\alpha\mu_\alpha}{n}$ gives
+\begin{equation}\label{eq:K-tree-count}
+\begin{aligned}
+\Exp[\#\text{linear } K\text{-hypertrees}]
+&\;\le\; \frac{1}{K!}\mu_\alpha \prod_{j = 1}^{K - 1}\left(j\alpha \cdot \frac{2\alpha\mu_\alpha}{n}\right)
+\;=\; \frac{\mu_\alpha}{K}\left(\frac{2\alpha^2 \mu_\alpha}{n}\right)^{K - 1}\\
+&\;=\; O\!\left(n^{\theta - (K - 1)(1 - \theta)}(\ln n)^{2K - 2}\right).
+\end{aligned}
+\end{equation}
+By~\eqref{eq:K-margin}, $\theta - (K - 1)(1 - \theta) \le -\delta - \kappa$ with $\kappa > 0$, so~\eqref{eq:K-tree-count} is $O(n^{-\delta - \kappa}(\ln n)^{2K - 2}) = o(n^{-\delta})$. Union bounding (1)--(4) yields $\Prob(\calE_{\mathrm{tree}}^c) = O(n^{-\delta}(\ln n)^4)$. Finally, every Berge-acyclic hypergraph has no odd cycles and is therefore balanced~\cite{Berge1970}, so its matching polytope is integral and $\nu^*(\calH_\alpha(G_n)) = \nu(\calH_\alpha(G_n))$.
+\end{proof}
+
+\begin{lemma}[Poisson approximation for $I_\alpha(G(n, p))$]\label{lem:poisson}
+For $G \sim G(n, p)$ with $\mu_\alpha(n) = n^{\theta(n)}$ and $\theta(n) \in [\delta, 1 - \delta]$,
+\begin{equation}\label{eq:poisson-tv}
+\dtv\!\bigl(I_\alpha(G(n, p)),\; \Pois(\mu_\alpha)\bigr) \;=\; O\!\left(n^{-1}(\ln n)^4\right) \;\to\; 0.
+\end{equation}
+Consequently, $\bigl(I_\alpha(G(n, p)) - \mu_\alpha\bigr)/\sqrt{\mu_\alpha} \xrightarrow{d} \calN(0, 1)$.
+\end{lemma}
+
+\begin{proof}
+Write $I_\alpha = \sum_{A \in \binom{[n]}{\alpha}} X_A$ where $X_A := \bfone_{\{A \in \calI_\alpha(G)\}}$. The indicators $\{X_A\}$ are positively related via an explicit monotone coupling: given $G \sim G(n, p)$, deleting all edges inside $\binom{A}{2}$ yields a graph $G^{(A)}$ distributed as $(G \mid X_A = 1)$ with $X_B(G^{(A)}) \ge X_B(G)$ for every $B \in \binom{[n]}{\alpha}$. By the Stein--Chen Poisson approximation bound for positively related indicators~\cite[Theorem~2.C]{BarbourHolstJanson1992} (see also~\cite[Theorem~6.24]{JansonLuczakRucinski2000}),
+\[
+\dtv\!\bigl(I_\alpha,\, \Pois(\mu_\alpha)\bigr) \;\le\; \frac{1 - e^{-\mu_\alpha}}{\mu_\alpha}\Bigl(\Var(I_\alpha) - \mu_\alpha + 2\sum_{A \in \binom{[n]}{\alpha}} \Prob(X_A = 1)^2\Bigr).
+\]
+Since two indicators $X_A, X_B$ are independent whenever $|A \cap B| \le 1$, we have $\Var(I_\alpha) - \mu_\alpha \le 2\sum_{r = 2}^{\alpha - 1}\Exp[P_r]$, while $\sum_A \Prob(X_A = 1)^2 = \mu_\alpha q^{\binom{\alpha}{2}} = O(n^{-\omega(1)})$. Substituting~\eqref{eq:linearity-sum} gives
+\[
+\dtv\!\bigl(I_\alpha,\, \Pois(\mu_\alpha)\bigr) \;\le\; \frac{2}{\mu_\alpha}\cdot O\!\left(\bigl(n^{\theta - 1} + n^{2\theta - 2}\bigr)(\ln n)^4\right) + O\!\left(q^{\binom{\alpha}{2}}\right) \;=\; O\!\left(n^{-1}(\ln n)^4\right).
+\]
+Because $\mu_\alpha = n^{\theta(n)} \to \infty$, $(\Pois(\mu_\alpha) - \mu_\alpha)/\sqrt{\mu_\alpha} \xrightarrow{d} \calN(0, 1)$, completing the proof.
+\end{proof}
+
+Next we control the matching deficit $\Delta\nu := I_\alpha(G) - \nu(\calH_\alpha(G))$. Following the variance-of-$\Delta\nu$ paradigm introduced by Yan~\cite{Yan2026} for fixed clique size~$k$, we bound $\Var(\Delta\nu)$ directly by the Efron--Stein inequality~\cite{EfronStein1981,Steele1986} (obtaining the CLT immediately without any M\"obius expansion), and then establish the explicit centering expansion~\eqref{eq:centering} via a deterministic BFS witness lemma.
+
+\begin{lemma}[Efron--Stein variance bound and explicit hypertree centering]\label{lem:efron-stein}
+Let $G \sim G(n, p)$ with $\theta(n) \in [\delta, 1 - \delta]$, set $\Delta\nu := I_\alpha(G) - \nu(\calH_\alpha(G)) \ge 0$, and put $K := \lfloor 1/\delta \rfloor + 2$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item \emph{Efron--Stein variance bound:}
+\begin{equation}\label{eq:es-var}
+\Var(\Delta\nu) \;\le\; 4p\binom{\alpha}{2}\sum_{r = 1}^{\alpha - 1} \Exp[P_r] \;=\; O\!\left(n^{2\theta - 1}(\ln n)^4 + n^{\theta - 1}(\ln n)^6\right) \;=\; o(\mu_\alpha).
+\end{equation}
+Consequently,
+\begin{equation}\label{eq:nu-clt}
+\frac{\Delta\nu - \Exp[\Delta\nu]}{\sqrt{\mu_\alpha}} \;\xrightarrow{p}\; 0 \qquad\text{and}\qquad \frac{\nu\bigl(\calH_\alpha(G)\bigr) - \Exp\bigl[\nu(\calH_\alpha(G))\bigr]}{\sqrt{\mu_\alpha}} \;\xrightarrow{d}\; \calN(0, 1).
+\end{equation}
+\item \emph{Explicit hypertree centering:} Let $\calT_K$ be the finite set of isomorphism classes of linear hypertrees with $2 \le |E(H)| \le K - 1$, and let $N_H(\calH_\alpha)$ count subhypergraph copies of $H$ in $\calH_\alpha(G)$. There exist deterministic integer coefficients $\{c_H : H \in \calT_K\}$ such that $W := \sum_{H \in \calT_K} c_H N_H(\calH_\alpha)$ equals $\Delta\nu$ identically on $\calE_{\mathrm{tree}}$ and satisfies
+\begin{equation}\label{eq:ew-match}
+\bigl|\Exp[\Delta\nu] - \Exp[W]\bigr| \;=\; O\!\left(n^{-\delta}(\ln n)^4\right) \;=\; o(1).
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Proof of (1).} For each vertex pair $e \in \binom{[n]}{2}$, let $G + e$ and $G - e$ denote $G$ with edge $e$ forced present and absent, respectively. Since the edges of $G \sim G(n, p)$ are independent $\mathrm{Bernoulli}(p)$ variables, the Efron--Stein inequality~\cite{EfronStein1981,Steele1986} gives
+\[
+\Var(\Delta\nu) \;\le\; p(1 - p)\sum_{e \in \binom{[n]}{2}} \Exp\!\left[\bigl(\Delta\nu(G - e) - \Delta\nu(G + e)\bigr)^2\right].
+\]
+Fix $G$ and $e \in \binom{[n]}{2}$, and let $\calA_e := \calI_\alpha(G - e) \setminus \calI_\alpha(G + e) = \{A \in \calI_\alpha(G - e) : e \subset A\}$, with $A_e := |\calA_e|$. Adding any single hyperedge to a hypergraph increases its matching number by either $0$ or~$1$, so adding one hyperedge increases $\Delta\nu = |E| - \nu$ by either $0$ or~$1$. By induction over $\calA_e$, we have $0 \le \Delta\nu(G - e) - \Delta\nu(G + e) \le A_e$. We claim that deterministically,
+\begin{equation}\label{eq:det-es-sq}
+\bigl(\Delta\nu(G - e) - \Delta\nu(G + e)\bigr)^2 \;\le\; 2 \sum_{A \in \calA_e} \;\sum_{\substack{B \in \calI_\alpha(G - e) \setminus \{A\} \\ A \cap B \neq \emptyset}} 1.
+\end{equation}
+Indeed:
+\begin{itemize}[leftmargin=1.5em]
+\item If $A_e = 0$, both sides of~\eqref{eq:det-es-sq} vanish.
+\item If $A_e = 1$, write $\calA_e = \{A\}$. If $A$ is vertex-disjoint from every $B \in \calI_\alpha(G + e)$, then adding $A$ to any maximum matching of $\calH_\alpha(G + e)$ yields $\nu(G - e) = \nu(G + e) + 1$, so $\Delta\nu(G - e) - \Delta\nu(G + e) = 0$ and~\eqref{eq:det-es-sq} holds. If instead some $B \in \calI_\alpha(G + e)$ meets $A$, then the left-hand side of~\eqref{eq:det-es-sq} is at most~$1$ while the right-hand side is at least~$2$.
+\item If $A_e = a \ge 2$, then every two distinct $A, A' \in \calA_e$ share both endpoints of~$e$ (so $A \cap A' \neq \emptyset$). Hence the double sum in~\eqref{eq:det-es-sq} counts at least the $a(a - 1)$ ordered pairs of distinct elements of $\calA_e$, giving right-hand side at least $2a(a - 1) \ge a^2 \ge (\Delta\nu(G - e) - \Delta\nu(G + e))^2$.
+\end{itemize}
+Now take expectations in~\eqref{eq:det-es-sq}. For any ordered pair $(A, B)$ of distinct $\alpha$-subsets with $e \subset A$ and $A \cap B \neq \emptyset$, the event $\{A, B \in \calI_\alpha(G - e)\}$ requires all edges of $(\binom{A}{2} \cup \binom{B}{2}) \setminus \{e\}$ to be absent in~$G$. Since $e \in \binom{A}{2} \cup \binom{B}{2}$, this has exact probability $q^{-1}\Prob(A, B \in \calI_\alpha(G))$. Summing over $e \in \binom{[n]}{2}$ (each fixed $A$ contains $\binom{\alpha}{2}$ pairs~$e$) and multiplying by $p(1 - p) = pq$ gives
+\[
+\Var(\Delta\nu) \;\le\; 2p\binom{\alpha}{2}\sum_{\substack{A \neq B \in \binom{[n]}{\alpha} \\ A \cap B \neq \emptyset}} \Prob\bigl(A, B \in \calI_\alpha(G)\bigr) \;=\; 4p\binom{\alpha}{2}\sum_{r = 1}^{\alpha - 1} \Exp[P_r].
+\]
+For $r = 1$, $\binom{A}{2}$ and $\binom{B}{2}$ are disjoint, so $\Exp[P_1] = \frac{1}{2}\binom{n}{\alpha}\binom{\alpha}{1}\binom{n - \alpha}{\alpha - 1}q^{2\binom{\alpha}{2}} \le \frac{\alpha^2\mu_\alpha^2}{2n} = O(n^{2\theta - 1}(\ln n)^2)$. Combining this with~\eqref{eq:linearity-sum} for $2 \le r \le \alpha - 1$ proves~\eqref{eq:es-var}. Dividing by $\mu_\alpha = n^\theta$ yields $\Var(\Delta\nu)/\mu_\alpha = O(n^{\theta - 1}(\ln n)^4 + n^{-1}(\ln n)^6) = O(n^{-\delta}(\ln n)^4) \to 0$. Chebyshev's inequality gives $(\Delta\nu - \Exp[\Delta\nu])/\sqrt{\mu_\alpha} \xrightarrow{p} 0$, and combining with Lemma~\ref{lem:poisson} via Slutsky's theorem establishes~\eqref{eq:nu-clt}.
+
+\emph{Proof of (2).} For each $T \in \calT_K$, let $d(T) := |E(T)| - \nu(T) \in \mathbb{Z}_{\ge 1}$ and let $N_T^{\mathrm{comp}}(\calH_\alpha)$ count connected components of $\calH_\alpha$ isomorphic to~$T$. Because every $H \in \calT_K$ is connected, every embedding of $H$ into $\calH_\alpha$ lies inside a single connected component, so $N_H(\calH_\alpha) = \sum_C N_H(C)$ decomposes additively over connected components $C$ of $\calH_\alpha$. On the family of linear hypertrees of size at most $K - 1$, $N_H^{\mathrm{good}} = \sum_{T \in \calT_K} \emb(H, T)\, N_T^{\mathrm{comp}}$, where the finite matrix $(\emb(H, T))$ (ordered by $|E(T)|$) is upper unitriangular. Inverting it yields deterministic integers $\{c_H : H \in \calT_K\}$ such that $W(C) := \sum_{H \in \calT_K} c_H N_H(C)$ satisfies $W(C) = |E(C)| - \nu(C)$ identically on every component $C$ that is a linear hypertree of size $\le K - 1$ (and $W(C) = 0 = |E(C)| - \nu(C)$ on every isolated hyperedge).
+
+Call a connected component $C$ of $\calH_\alpha$ \emph{bad} if it is not a linear hypertree of size at most $K - 1$. Writing $\Delta\nu_{\mathrm{bad}} := \sum_{C \text{ bad}} (|E(C)| - \nu(C))$ and $N_H^{\mathrm{bad}} := \sum_{C \text{ bad}} N_H(C)$, we have
+\[
+\bigl|\Exp[\Delta\nu] - \Exp[W]\bigr| \;\le\; \Exp[\Delta\nu_{\mathrm{bad}}] + \sum_{H \in \calT_K} |c_H|\,\Exp[N_H^{\mathrm{bad}}].
+\]
+Observe the following deterministic BFS witness property: let $H_0 \subseteq \calH_\alpha$ be either a single hyperedge ($|E(H_0)| = 1$) or a copy of some $H \in \calT_K$ ($2 \le |E(H_0)| \le K - 1$) lying in a bad component $C(H_0)$. Starting from $U_0 := H_0$, successively add hyperedges of $C(H_0)$ meeting the current vertex union until either (a) we reach $K$ hyperedges forming a linear $K$-hypertree containing $H_0$, or (b) the first time linearity or acyclicity fails, at some step $j \in [|E(H_0)| + 1,\, K]$, we obtain a pair $(T, B)$ where $T$ is a linear $(j - 1)$-hypertree containing $H_0$ and $B \in \calI_\alpha \setminus T$ meets $V(T)$ such that either:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Type (b1) (Berge cycle closure):} $|B \cap A| \le 1$ for every $A \in T$, and $r := |B \cap V(T)| \in [2, j - 1]$; or
+\item \emph{Type (b2) (non-linear overlap):} $|B \cap A| \ge 2$ for at least one $A \in T$.
+\end{itemize}
+Because every linear $(j - 1)$-hypertree $T$ contains at most $K!$ subhypergraph copies of any $H \in \calT_K$ (and at most $K$ single hyperedges), letting $Z_{\mathrm{a}}$, $Z_{\mathrm{b1}}$, and $Z_{\mathrm{b2}}$ denote the numbers of witnesses of types (a), (b1), and (b2), we have deterministically
+\[
+\Delta\nu_{\mathrm{bad}} \;\le\; K(Z_{\mathrm{a}} + Z_{\mathrm{b1}} + Z_{\mathrm{b2}}) \qquad\text{and}\qquad N_H^{\mathrm{bad}} \;\le\; K!\,(Z_{\mathrm{a}} + Z_{\mathrm{b1}} + Z_{\mathrm{b2}}) \quad \forall H \in \calT_K.
+\]
+We bound the three expectations:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Type (a):} By~\eqref{eq:K-tree-count} and~\eqref{eq:K-margin}, $\Exp[Z_{\mathrm{a}}] = O(n^{-\delta - \kappa}(\ln n)^{2K - 2}) = o(n^{-\delta})$.
+\item \emph{Type (b1):} Condition on $T \subset \calH_\alpha$, where $T$ is a fixed linear $(j - 1)$-hypertree ($2 \le j - 1 \le K - 1$). Since $|B \cap A| \le 1$ for every $A \in T$, the edge set $\binom{B}{2}$ is completely disjoint from $E(T) := \bigcup_{A \in T}\binom{A}{2}$. Hence the conditional expected number of such $B$ is at most
+\[
+\sum_{r = 2}^{j - 1} \binom{(j - 1)\alpha}{r}\binom{n}{\alpha - r} q^{\binom{\alpha}{2}} \;=\; O_K\!\left(\frac{\alpha^4\mu_\alpha}{n^2}\right) \;=\; O_K\!\left(n^{\theta - 2}(\ln n)^4\right).
+\]
+Multiplying by $\Exp[\#\text{linear }(j - 1)\text{-hypertrees}] = O(\mu_\alpha (\alpha^2\mu_\alpha/n)^{j - 2}) = O(n^{2\theta - 1}(\ln n)^2)$ (for $j - 1 \ge 2$) gives $\Exp[Z_{\mathrm{b1}}] = O_K(n^{3\theta - 3}(\ln n)^6) = O_K(n^{-3\delta}(\ln n)^6)$.
+\item \emph{Type (b2):} Fix a linear $(j - 1)$-hypertree $T = \{A_1, \dots, A_{j - 1}\}$ ($1 \le j - 1 \le K - 1$) and bound $\Sigma_{\mathrm{bad}}(T) := \sum_{B \notin T :\, \exists i,\, |B \cap A_i| \ge 2} \Prob(B \in \calI_\alpha \mid T \subset \calH_\alpha)$. Set $r_i := |B \cap A_i|$, ordered so that $r_1 = \max_i r_i \in [2, \alpha - 1]$, and put $r := |B \cap V(T)|$. Note the exact linear-hypertree identity $\sum_{v \in V(T)}(\deg_T(v) - 1) = (j - 1)\alpha - ((j - 1)(\alpha - 1) + 1) = j - 2$, which implies
+\begin{equation}\label{eq:tree-deg-id}
+\sum_{i = 1}^{j - 1} r_i \;=\; \sum_{v \in B \cap V(T)} \deg_T(v) \;\le\; r + (j - 2) \;\le\; \alpha + K.
+\end{equation}
+We split into three subcases:
+\begin{enumerate}[label=(\roman*),leftmargin=1.5em]
+\item \emph{$r_1 \ge \frac{3}{4}\alpha$:} Put $s_1 := \alpha - r_1 \in [1, \alpha/4]$ and $s_2 := r - r_1 \in [0, s_1]$. Any edge in $\binom{B}{2} \cap E(T)$ outside $\binom{B \cap A_1}{2}$ has at least one endpoint in $B \cap (V(T) \setminus A_1)$ (size $s_2$), and each $A_i$ ($i \ge 2$) shares at most one vertex with $A_1$, so at most $\binom{s_2}{2} + (j - 2)s_2 \le \binom{s_2 + K}{2}$ such edges lie in $E(T)$. Thus $B$ has at least $s_1\alpha - \binom{s_1 + 1}{2} - \binom{s_2 + K}{2} \ge s_1(\alpha - 1) - s_1^2 - Ks_1 - K^2$ unforced edges, while the number of choices for $B$ is at most $\binom{\alpha}{s_1}\binom{K\alpha}{s_2}\binom{n}{s_1 - s_2} \le (K\alpha^2)^{s_1} n^{s_1 - s_2}$. For $s_1 = 1$, Lemma~\ref{lem:first-moment}(1) gives $O_K(\alpha^3 / n)$ (for $s_2 = 0$) and $O_K(\alpha^4 / n^2)$ (for $s_2 = 1$); for $s_1 = 2$, $O_K(\alpha^8 / n^2)$; and for $3 \le s_1 \le \alpha/4$, using $b^{s_1^2} \le b^{\alpha s_1/4} = (n^{1/2 + o(1)})^{s_1}$ gives $(n \cdot n^{-2} \cdot n^{1/2 + o(1)})^{s_1} \le n^{-4/3}$. Thus this subcase totals $O_K(n^{-1}(\ln n)^3)$.
+\item \emph{$2 \le r_1 < \frac{3}{4}\alpha$ and $r \le \frac{3}{4}\alpha$:} Using $\binom{K\alpha}{r} \le (eK\alpha/r)^r \le (eK)^r\binom{\alpha}{r}$ and $\binom{n}{\alpha - r} \le (\frac{\alpha}{n - \alpha})^r\binom{n}{\alpha}$, with at most $\binom{r}{2}$ edges of $\binom{B}{2}$ in $E(T)$, the contribution for a given $r \in [2, \frac{3}{4}\alpha]$ is at most
+\[
+g(r) \;:=\; \mu_\alpha \binom{\alpha}{r}\left(\frac{eK\alpha}{n - \alpha}\right)^r b^{\binom{r}{2}}.
+\]
+Since $\frac{g(r + 1)/g(r)}{g(r)/g(r - 1)} = \frac{\alpha - r}{\alpha - r + 1}\cdot\frac{r}{r + 1}\cdot b > 1$ for $r \in [r_0'(b), \lfloor \frac{3}{4}\alpha \rfloor]$, $\ln g(r)$ is strictly convex there. For fixed $2 \le r \le r_0'(b)$, $g(r) = O_{K,p}(n^{\theta - 2}(\ln n)^4)$, while at $r = \lfloor \frac{3}{4}\alpha \rfloor$, $g(r) \le \mu_\alpha (2eK)^\alpha (\frac{\alpha}{n - \alpha})^{\frac{3}{4}\alpha} b^{\frac{9}{32}\alpha^2} = n^{\theta - (\frac{3}{16} - o(1))\alpha} = \exp(-\Omega((\ln n)^2))$. This subcase therefore totals $O_{K,p}(n^{\theta - 2}(\ln n)^4)$.
+\item \emph{$r_1 < \frac{3}{4}\alpha$ and $r > \frac{3}{4}\alpha$:} Every edge in $\binom{B}{2} \cap E(T)$ lies in some $\binom{B \cap A_i}{2}$. By convexity of $x \mapsto \binom{x}{2}$ on $[0, \frac{3}{4}\alpha]$ subject to~\eqref{eq:tree-deg-id},
+\[
+\left|\binom{B}{2} \cap E(T)\right| \;\le\; \sum_{i = 1}^{j - 1}\binom{r_i}{2} \;\le\; \binom{\frac{3}{4}\alpha}{2} + \binom{\frac{1}{4}\alpha + K}{2} \;=\; \frac{5}{8}\binom{\alpha}{2} + O_K(\alpha),
+\]
+leaving at least $\frac{3}{8}\binom{\alpha}{2} - O_K(\alpha)$ unforced edges. Since there are at most $\alpha 2^{K\alpha} n^{\alpha/4}$ choices for $B$ and $q^{\binom{\alpha}{2}} = n^{-\alpha + o(\alpha)}$, this subcase contributes at most $2^{K\alpha} n^{\frac{1}{4}\alpha - \frac{3}{8}\alpha + o(\alpha)} = \exp(-\Omega((\ln n)^2))$.
+\end{enumerate}
+Combining (i)--(iii) gives $\Sigma_{\mathrm{bad}}(T) = O_{K,p}\bigl(n^{-1}(\ln n)^3 + n^{\theta - 2}(\ln n)^4\bigr)$. Multiplying by the expected number of linear $(j - 1)$-hypertrees, which is $O\bigl(\mu_\alpha (\alpha^2 \mu_\alpha/n)^{j - 2}\bigr) = O(n^\theta)$ (with $j - 1 = 1$ dominating), yields
+\[
+\Exp[Z_{\mathrm{b2}}] \;=\; O_{K,p}\!\left(n^{\theta - 1}(\ln n)^3 + n^{2\theta - 2}(\ln n)^4\right) \;=\; O_{K,p}\!\left(n^{-\delta}(\ln n)^4\right).
+\]
+\end{itemize}
+Summing the bounds on $Z_{\mathrm{a}}$, $Z_{\mathrm{b1}}$, and $Z_{\mathrm{b2}}$ proves~\eqref{eq:ew-match}.
+\end{proof}
+
+To transfer Theorem~\ref{thm:clt} from $G(n, p_n)$ to $G(n, m)$ without losing the Gaussian limit law, we couple the two models monotonically along the random graph process.
+
+\begin{lemma}[Monotone coupling of $G(n, m)$ and $G(n, p_n)$ for the CLT]\label{lem:gnm-coupling}
+Let $p_n := m/\binom{n}{2} = p + O(n^{-2})$, and couple $G_1 \sim G(n, m)$ and $G_2 \sim G(n, p_n)$ monotonically on a common probability space by revealing the $\binom{n}{2}$ vertex pairs in uniformly random order (so $G_1 \subseteq G_2$ if $M := |E(G_2)| \ge m$ and $G_2 \subseteq G_1$ if $M < m$). Then for every $\theta(n) \in [\delta, 1 - \delta]$,
+\begin{equation}\label{eq:gnm-clt-transfer}
+\frac{\bigl|\nu(\calH_\alpha(G_1)) - \nu(\calH_\alpha(G_2))\bigr|}{\sqrt{\mu_\alpha}} \;\xrightarrow{p}\; 0
+\qquad\text{and}\qquad
+\frac{\Exp\bigl[\nu(\calH_\alpha(G_1))\bigr] - \Exp\bigl[\nu(\calH_\alpha(G_2))\bigr]}{\sqrt{\mu_\alpha}} \;\to\; 0.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Since adding or removing a hyperedge changes $\nu$ by at most~$1$ and $G_{\min} := G_1 \cap G_2 \subseteq G_{\max} := G_1 \cup G_2$, we have deterministically
+\[
+\bigl|\nu(\calH_\alpha(G_1)) - \nu(\calH_\alpha(G_2))\bigr| \;\le\; \bigl|I_\alpha(G_1) - I_\alpha(G_2)\bigr| \;=\; I_\alpha(G_{\min}) - I_\alpha(G_{\max}).
+\]
+Put $N := \binom{n}{2}$, $D := |M - m|$, and $m_{\min} := \min(M, m)$. Conditioned on $M$ and $G_{\min}$, the graph $G_{\max}$ is obtained by adding $D$ uniformly random edges from $\binom{[n]}{2} \setminus E(G_{\min})$. Each $A \in \calI_\alpha(G_{\min})$ is destroyed with probability at most $D\binom{\alpha}{2} / (N - m_{\min})$. By~\eqref{eq:gnm-mono}, for every $A \in \binom{[n]}{\alpha}$,
+\[
+\Prob\bigl(A \in \calI_\alpha(G_{\min}) \mid M\bigr) \;\le\; \left(1 - \frac{m_{\min}}{N}\right)^{\binom{\alpha}{2}} \;\le\; q_n^{\binom{\alpha}{2}}\left(1 + \frac{D}{q_n N}\right)^{\binom{\alpha}{2}}.
+\]
+On the event $\{D \le n(\ln n)^2\}$, we have $\frac{D\binom{\alpha}{2}}{q_n N} = O((\ln n)^4/n) = o(1)$, hence $\Exp[I_\alpha(G_{\min}) \mid M] \le (1 + o(1))\mu_\alpha$ and $N - m_{\min} = (1 + o(1))q_n N$. On the complementary event $\{D > n(\ln n)^2\}$, Hoeffding's inequality applied to $M \sim \Bin(N, p_n)$ gives $\Prob(D > n(\ln n)^2) \le 2\exp(-3(\ln n)^4)$, which dominates the worst-case bound $I_\alpha \le \binom{n}{\alpha} \le \exp(O((\ln n)^2))$ for every constant $p \in (0, 1)$. Since $\Exp[D] = O(\sqrt{N p_n q_n}) = O(n)$, taking expectations yields
+\begin{align*}
+\Exp\bigl[\bigl|\nu(\calH_\alpha(G_1)) - \nu(\calH_\alpha(G_2))\bigr|\bigr]
+&\;\le\; \Exp\!\left[\bfone_{\{D \le n(\ln n)^2\}}\,O\!\left(\mu_\alpha\frac{D\alpha^2}{n^2}\right)\right] + \binom{n}{\alpha}\Prob\bigl(D > n(\ln n)^2\bigr)\\
+&\;=\; O\!\left(n^{\theta - 1}(\ln n)^2\right).
+\end{align*}
+Dividing by $\sqrt{\mu_\alpha} = n^{\theta/2}$ gives $O(n^{\theta/2 - 1}(\ln n)^2) = O(n^{-1/2}(\ln n)^2) \to 0$. Both assertions in~\eqref{eq:gnm-clt-transfer} follow from Markov's inequality and Jensen's inequality.
+\end{proof}
+
+% =====================================================================
+\section{Uniform Degree Concentration and \texorpdfstring{$S_0$}{S\_0}-Deletion}
+\label{sec:deg}
+% =====================================================================
+
+Throughout this section we work on the completely unconditioned random graph $G \sim G(n, p)$ with $\theta(n) \in [\delta, 1 - \delta]$, proving every bound with failure probability $O(n^{-3}(\ln n)^{O(1)})$ so that Pittel's inequality~\cite{Pittel1982} immediately transfers every event to $G(n, m)$.
+
+To control the upper tails of $d_v$, $M_{uv}$, $\deg_{\calH_{\alpha - 2}}(w)$, and the deletion counts $\Delta d_v$ without incurring $e^{\Theta((\ln n)^2)}$ polynomial-degree constants, we use a self-contained recursive factorial-moment inequality in the spirit of Janson and Ruci\'nski~\cite{JansonRucinski2002}.
+
+\begin{lemma}[Recursive factorial-moment upper-tail bound]\label{lem:jr-tail}
+Let $\{\xi_e : e \in \Omega\}$ be independent $\mathrm{Bernoulli}(q_e)$ random variables, let $\calA$ be a finite family of subsets $E_A \subseteq \Omega$, and put $I_A := \prod_{e \in E_A}\xi_e$, $X := \sum_{A \in \calA} I_A$, and $\mu := \Exp[X]$. Given $D > 0$, let $\calG_D$ be the event that for every $A \in \calA$ with $I_A = 1$, at most $D$ sets $B \in \calA$ with $I_B = 1$ satisfy $E_B \cap E_A \neq \emptyset$. Then for every integer $r \ge 1$,
+\begin{equation}\label{eq:jr-moment}
+\Exp\!\left[\bfone_{\calG_D}\prod_{j = 0}^{r - 1} (X - jD)_+\right] \;\le\; \mu^r.
+\end{equation}
+In particular:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item For any $t \in (0, \mu]$ with $t \ge 6D$: $\Prob\bigl(\{X \ge \mu + t\} \cap \calG_D\bigr) \le \exp\!\left(-\dfrac{t^2}{8 D\mu}\right)$.
+\item For any $T > 0$ and integer $r \ge 1$ with $T \ge rD + e\mu$: $\Prob\bigl(\{X \ge T\} \cap \calG_D\bigr) \le e^{-r}$.
+\item For any integer $r \ge 1$: $\Prob\bigl(\{X \ge rD\} \cap \calG_D\bigr) \le \dfrac{\mu^r}{r!\, D^r}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Set $F_r(X) := \bfone_{\calG_D}\prod_{j = 0}^{r - 1}(X - jD)_+$. For $r = 1$, $\Exp[F_1(X)] = \Exp[\bfone_{\calG_D} X] \le \mu$. For $r \ge 2$, write
+\[
+F_r(X) \;=\; \sum_{A \in \calA} I_A \cdot \bfone_{\calG_D}\prod_{j = 1}^{r - 1}(X - jD)_+.
+\]
+For each $A \in \calA$, let $X_A^{\mathrm{disj}} := \sum_{B : E_B \cap E_A = \emptyset} I_B$ and let $\calG_D^{(A)}$ be the bounded-overlap event restricted to the subfamily $\{B \in \calA : E_B \cap E_A = \emptyset\}$. On $\{I_A = 1\} \cap \calG_D$, we have $X - X_A^{\mathrm{disj}} \le D$, so $(X - jD)_+ \le (X_A^{\mathrm{disj}} - (j - 1)D)_+$ for all $j \ge 1$, and $\bfone_{\calG_D} \le \bfone_{\calG_D^{(A)}}$. Because $I_A$ depends only on $\{\xi_e : e \in E_A\}$ whereas $\calG_D^{(A)}$ and $X_A^{\mathrm{disj}}$ depend only on $\{\xi_e : e \notin E_A\}$, they are independent. By the induction hypothesis (using $\Exp[X_A^{\mathrm{disj}}] \le \mu$),
+\[
+\Exp[F_r(X)] \;\le\; \sum_{A \in \calA} \Exp[I_A]\,\Exp\!\left[\bfone_{\calG_D^{(A)}}\prod_{j = 0}^{r - 2}\bigl(X_A^{\mathrm{disj}} - jD\bigr)_+\right] \;\le\; \sum_{A \in \calA}\Exp[I_A]\,\mu^{r - 1} \;=\; \mu^r,
+\]
+proving~\eqref{eq:jr-moment}. Parts (1)--(3) now follow from Markov's inequality applied to~\eqref{eq:jr-moment}:
+\begin{itemize}[leftmargin=1.5em]
+\item For~(1), set $r := \lfloor t/(2D) \rfloor$. Writing $u := t/(2D) \ge 3$, we have $\lfloor u \rfloor = 3 > \frac{3}{4}u$ when $u \in [3, 4)$ and $\lfloor u \rfloor > u - 1 \ge \frac{3}{4}u$ when $u \ge 4$, so $r \ge \frac{3t}{8D}$ for all $t \ge 6D$. On $\{X \ge \mu + t\}$, every factor $X - jD$ ($0 \le j \le r - 1$) is at least $\mu + t - rD \ge \mu + t/2$. Using $\ln(1 + x) \ge x - x^2/2 \ge \frac{3}{4}x$ for $x := t/(2\mu) \in (0, 1/2]$,
+\[
+\Prob\bigl(\{X \ge \mu + t\} \cap \calG_D\bigr) \;\le\; \left(1 + \frac{t}{2\mu}\right)^{-r} \;\le\; \exp\!\left(-r\cdot \frac{3t}{8\mu}\right) \;\le\; \exp\!\left(-\frac{9 t^2}{64 D\mu}\right) \;\le\; \exp\!\left(-\frac{t^2}{8 D\mu}\right).
+\]
+\item For~(2), $X \ge T \ge rD + e\mu$ implies $X - jD \ge e\mu$ for all $0 \le j \le r - 1$, giving $(\mu / (e\mu))^r = e^{-r}$.
+\item For~(3), $X \ge rD$ implies $\prod_{j = 0}^{r - 1}(X - jD)_+ \ge r!\, D^r$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Uniform bounded overlap, degree concentration, and maximum codegree]\label{lem:deg-conc}
+For $G \sim G(n, p)$ with $\theta(n) \in [\delta, 1 - \delta]$, let $d_v := \deg_{\calH_{\alpha - 1}(G)}(v)$ and $M_{uv} := \#\{B \in \calI_{\alpha - 1}(G) : u, v \in B\}$ ($u \neq v$). Put $k_0 := \alpha - 2$ and $D := 5\binom{k_0 + 4}{4} = O((\ln n)^4)$. Then with probability $1 - O(n^{-3}(\ln n)^{20})$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item For every $v \in V$, the event $\calG_D(v)$ holds for $d_v = I_{k_0}(G[U_v])$, where $U_v := N_G^c(v)$ is the non-neighbourhood of $v$ in~$G$.
+\item $\max_{v \in V}\left|\dfrac{d_v}{\bar d} - 1\right| \;\le\; C_1\, n^{-\theta/2}(\ln n)^{5/2}$.
+\item $\max_{u \neq v \in V} M_{uv} \;\le\; D_2 := \lceil 6/\delta \rceil D \;=\; O\!\left((\ln n)^4\right)$.
+\item $\max_{w \in V}\deg_{\calH_{\alpha - 2}(G)}(w) \;\le\; 2\,\bar d_{\alpha - 2}$, where $\bar d_{\alpha - 2} := \binom{n - 1}{\alpha - 3} q^{\binom{\alpha - 2}{2}}$, and $I_\alpha(G) \le 2\mu_\alpha$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Fix $v \in V$ and condition on $U_v := N_G^c(v)$ of size $m := |U_v| \sim \Bin(n - 1, q)$. By Hoeffding's inequality, $|m - (n - 1)q| \le 5\sqrt{n\ln n}$ holds for all $v \in V$ simultaneously with probability $1 - O(n^{-48})$. Conditioned on $U_v$, $G[U_v] \sim G(m, p)$, $d_v = I_{k_0}(G[U_v])$, and its conditional mean $\mu_v(m) := \binom{m}{k_0}q^{\binom{k_0}{2}}$ satisfies
+\begin{equation}\label{eq:mu-v-shift}
+\frac{\mu_v(m)}{\bar d} \;=\; \prod_{j = 0}^{k_0 - 1}\frac{m - j}{(n - 1 - j)q} \;=\; \left(1 + O\!\left(\sqrt{\frac{\ln n}{n}}\right)\right)^{k_0} \;=\; 1 + O\!\left(\frac{(\ln n)^{3/2}}{\sqrt{n}}\right).
+\end{equation}
+Since $\theta \le 1 - \delta$, the error in~\eqref{eq:mu-v-shift} is $o(n^{-\theta/2})$.
+
+\emph{Proof of (1).} For $A \in \calI_{k_0}(G[U_v])$, let $\Gamma_v$ be the overlap graph on $\calI_{k_0}(G[U_v])$ where $A \sim B$ iff $2 \le |A \cap B| \le k_0 - 1$. Notice that $\Exp[\sum_{v \in V} I_{k_0}(G[U_v])] = n\bar d = \Theta(n^{1 + \theta})$. We rule out three bad configurations across all $(v, A)$ simultaneously:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Step 1 (Tiny clusters span at most $k_0 + 4$ vertices):} Suppose there exist $B_1, \dots, B_r \in \calI_{k_0}(G[U_v])$ with $1 \le |B_i \setminus A| \le 10$ such that $|A \cup B_1 \cup \dots \cup B_r| \ge k_0 + 5$. Take a minimal prefix $B_1, \dots, B_r$ ($1 \le r \le 5$) with $|W_r| \ge k_0 + 5$, where $W_0 := A$, $W_i := W_{i - 1} \cup B_i$, $s_i := |B_i \setminus W_{i - 1}| \in [1, 10]$, and $S := \sum_{i = 1}^r s_i \in [5, 14]$. At step~$i$, $|W_{i - 1}| \le k_0 + 14$, giving at most $\binom{k_0 + 14}{k_0 - s_i}\binom{m}{s_i} \le (k_0 + 14)^{s_i + 14} n^{s_i}$ choices for $B_i$, while $B_i$ introduces at least $s_i k_0 - \binom{s_i + 1}{2}$ new non-edges incident to $B_i \setminus W_{i - 1}$. By Lemma~\ref{lem:first-moment}(1), $q^{s_i k_0 - \binom{s_i + 1}{2}} = O((\alpha^2/n^2)^{s_i})$. Multiplying over $i = 1, \dots, r$ and summing over $(v, A)$ gives expected count at most $n\bar d \cdot O(n^{-S}(\ln n)^{3S + 14r}) = O(n^{\theta - 4}(\ln n)^{O(1)}) \le O(n^{-3 - \delta}(\ln n)^{O(1)})$. Hence w.p. $1 - O(n^{-3 - \delta}(\ln n)^{O(1)})$, every tiny cluster around any $(v, A)$ spans at most $k_0 + 4$ vertices, containing at most $\binom{k_0 + 4}{4}$ subsets of size $k_0$.
+
+\item \emph{Step 2 (No medium-addition pair with $11 \le |B \setminus A| \le k_0 - 6$):} For $s \in [11, k_0 - 6]$, the expected number of triples $(v, A, B)$ with $|B \setminus A| = s$ is $n\bar d \cdot \tilde T(s)$, where $\tilde T(s) := \binom{k_0}{s}\binom{m - k_0}{s} q^{s k_0 - \binom{s + 1}{2}}$. Exactly as in Lemma~\ref{lem:h-alpha-tree}(2), the second ratio
+\[
+\frac{\tilde T(s + 1)/\tilde T(s)}{\tilde T(s)/\tilde T(s - 1)} \;=\; \frac{k_0 - s}{k_0 - s + 1}\cdot\frac{m - k_0 - s}{m - k_0 - s + 1}\cdot\left(\frac{s}{s + 1}\right)^2 b \;>\; 1
+\]
+for $s \in [s_0(b),\, k_0 - r_0(b)]$, so $\ln\tilde T(s)$ is strictly convex there. For each fixed $s \in [11, s_0(b)]$, $n\bar d \tilde T(s) = O_p\bigl(n^{1 + \theta}(\alpha^3/n)^s\bigr) = O_p\bigl(n^{\theta - 10}(\ln n)^{33}\bigr)$; for each fixed $r = k_0 - s \in [6, r_0(b)]$, we have $n\bar d \tilde T(k_0 - r) = O_p\bigl(n\bar d^2 (\alpha^2/n)^r\bigr) = O_p\bigl(n^{2\theta - 5}(\ln n)^{12}\bigr) \le O_p\bigl(n^{-3 - 2\delta}(\ln n)^{12}\bigr)$. Summing over $11 \le s \le k_0 - 6$ yields $O(n^{-3 - 2\delta}(\ln n)^{12})$.
+
+\item \emph{Step 3 (At most $4$ small-overlap clusters per $(v, A)$):} On the complement of Steps~1 and~2, every $B \sim A$ with $|B \setminus A| > 10$ satisfies $2 \le |B \cap A| \le 5$. Let $B_1, \dots, B_\ell$ be a maximal family of such sets with $|B_i \cap B_j| \le 5$ for all $i \neq j$. Every other such $B$ shares at least $6$ vertices with some $B_i$, hence by Step~2 has $|B \setminus B_i| \le 10$ and lies in $B_i$'s tiny cluster (size $\le \binom{k_0 + 4}{4}$ by Step~1). If $\ell \ge 5$, pick $B_1, \dots, B_5$. For each $i \in \{1, \dots, 5\}$, $u_i := |B_i \cap (A \cup B_1 \cup \dots \cup B_{i - 1})| \in [2, 5i] \subseteq [2, 25]$, and at most $5\binom{5}{2} = 50$ pairs in $\binom{B_i}{2}$ lie in $\binom{A}{2} \cup \bigcup_{j < i}\binom{B_j}{2}$. Thus the conditional expected count of $B_i$ is at most $\sum_{u_i = 2}^{25} \binom{5 k_0}{u_i}\binom{m}{k_0 - u_i} q^{\binom{k_0}{2} - 50} = O(\bar d \alpha^4 / n^2) = O(n^{\theta - 2}(\ln n)^4)$. Multiplying over $i = 1, \dots, 5$ and summing over $(v, A)$ gives $n\bar d \cdot O(n^{\theta - 2}(\ln n)^4)^5 = O(n^{6\theta - 9}(\ln n)^{20}) \le O(n^{-3 - 6\delta}(\ln n)^{20})$.
+\end{itemize}
+Therefore, with probability $1 - O(n^{-3}(\ln n)^{20})$, every $(v, A)$ satisfies $1 + \deg_{\Gamma_v}(A) \le (1 + 4)\binom{k_0 + 4}{4} = D$, proving~(1).
+
+\emph{Proof of (2).} Conditioned on $U_v$ (with $|m - (n - 1)q| \le 5\sqrt{n\ln n}$), the pair-correlation sum $\Delta_v := \sum_{2 \le |A \cap B| \le k_0 - 1} \Prob(A, B \in \calI_{k_0}(G[U_v]))$ satisfies $\Delta_v / \mu_v(m) = O(\frac{\alpha^3}{n} + \frac{\alpha^4\bar d}{n^2}) = O(n^{-1}(\ln n)^3)$ by the calculation of~\eqref{eq:linearity-sum}. By Janson's inequality~\cite{Janson1990}, putting $t_0 := 4\sqrt{\mu_v(m)\ln n}$,
+\[
+\Prob\bigl(d_v \le \mu_v(m) - t_0 \mid U_v\bigr) \;\le\; \exp\!\left(-\frac{t_0^2}{2(\mu_v(m) + \Delta_v)}\right) \;\le\; n^{-7}.
+\]
+For the upper tail, apply Lemma~\ref{lem:jr-tail}(1) to $d_v = I_{k_0}(G[U_v])$ with $D = 5\binom{k_0 + 4}{4} = O((\ln n)^4)$ and $t := 11\sqrt{D\,\mu_v(m)\ln n} = O(n^{\theta/2}(\ln n)^{5/2})$ (which satisfies $6D \le t \le \mu_v(m)$ for large~$n$ since $\mu_v(m) = \Theta(n^\theta) \gg (\ln n)^5$):
+\[
+\Prob\bigl(\{d_v \ge \mu_v(m) + t\} \cap \calG_D(v) \mid U_v\bigr) \;\le\; \exp\!\left(-\frac{121 D\,\mu_v(m)\ln n}{8 D\,\mu_v(m)}\right) \;\le\; n^{-15}.
+\]
+Union bounding over all $v \in V$ and combining with~(1) and~\eqref{eq:mu-v-shift} proves~(2).
+
+\emph{Proof of (3).} Fix distinct $u, v \in V$, and condition on $uv \notin E(G)$ and $U_{uv} := N_G^c(u) \cap N_G^c(v)$, whose size $m_{uv} := |U_{uv}| \sim \Bin(n - 2, q^2)$. By Hoeffding's inequality,
+\[
+\bigl|m_{uv} - (n - 2)q^2\bigr| \;\le\; 5\sqrt{n\ln n}
+\]
+holds simultaneously for all $\binom{n}{2}$ pairs $\{u, v\}$ with probability $1 - O(n^{-48})$. On this event, $m_{uv} = (n - 2)q^2\bigl(1 + O(\sqrt{(\ln n)/n})\bigr)$, and conditioned on $U_{uv}$ and $uv \notin E(G)$, we have $M_{uv} = I_{k_0 - 1}(G[U_{uv}])$ with conditional mean $\mu_{uv}(m_{uv}) := \binom{m_{uv}}{k_0 - 1} q^{\binom{k_0 - 1}{2}}$. Using $(q^2)^{k_0 - 1} q^{\binom{k_0 - 1}{2}} = q^{\binom{k_0 + 1}{2} - 1} = q^{\binom{\alpha - 1}{2} - 1}$, we obtain
+\[
+\frac{\mu_{uv}(m_{uv})}{\binom{n - 2}{\alpha - 3}q^{\binom{\alpha - 1}{2} - 1}} \;=\; \prod_{j = 0}^{\alpha - 4}\frac{m_{uv} - j}{(n - 2 - j)q^2} \;=\; \left(1 + O\!\left(\sqrt{\frac{\ln n}{n}}\right)\right)^{\alpha - 3} \;=\; 1 + O\!\left(\frac{(\ln n)^{3/2}}{\sqrt{n}}\right).
+\]
+Since $\binom{n - 2}{\alpha - 3} q^{\binom{\alpha - 1}{2} - 1} = \frac{\alpha - 2}{(n - 1)q}\bar d$, this yields the conditional mean
+\[
+\mu_{uv}(m_{uv}) \;=\; \bigl(1 + o(1)\bigr)\frac{\alpha - 2}{(n - 1)q}\bar d \;=\; O\!\left(n^{\theta - 1}\ln n\right) \;\le\; O\!\left(n^{-\delta}\ln n\right).
+\]
+On the event $\calG_D(u)$ from~(1), every $B' \in \calI_{k_0 - 1}(G[U_{uv}])$ lifts to $B' \cup \{v\} \in \calI_{k_0}(G[U_u])$, so it shares at least two vertices (equivalently, at least one edge) with at most $D$ other sets in $\calI_{k_0 - 1}(G[U_{uv}])$. Applying Lemma~\ref{lem:jr-tail}(3) with the fixed integer $r := \lceil 6/\delta \rceil$ gives
+\[
+\Prob\bigl(\{M_{uv} \ge rD\} \cap \calG_D(u) \mid U_{uv},\, uv \notin E(G)\bigr) \;\le\; \frac{\mu_{uv}(m_{uv})^r}{r!\, D^r} \;=\; O\!\left(n^{-6}(\ln n)^r\right).
+\]
+Union bounding over all $\binom{n}{2}$ pairs $\{u, v\}$, the Hoeffding event, and $\bigcup_u \calG_D(u)^c$ proves~(3) with failure probability $O(n^{-3}(\ln n)^{20})$.
+
+\emph{Proof of (4).} Consider $\deg_{\calH_{\alpha - 2}(G)}(w) = I_{\alpha - 3}(G[U_w])$. Its mean is $\bar d_{\alpha - 2} = \Theta(n^{1 + \theta}/\ln n)$, giving $n\bar d_{\alpha - 2} = \Theta(n^{2 + \theta}/\ln n)$, while the $r = 2$ overlap extension factor is $\bar d_{\alpha - 2}\alpha^4/n^2 = O(n^{\theta - 1}(\ln n)^3) = O(n^{-\delta}(\ln n)^3)$. Repeating Steps~1--3 of~(1) with tiny-cluster threshold $\alpha + 2$ (cost $n^{2 + \theta} n^{-6} \le n^{-3 - \delta}$), medium range $[12, \alpha - 11]$ (at $r = 8$, cost $n^{2 + \theta}\bar d_{\alpha - 2} n^{-8} \le n^{-3 - 2\delta}$), and $L_2 := \lceil 7/\delta \rceil$ small-overlap clusters (cost $n^{2 + \theta}(n^{-\delta}\ln^4 n)^{L_2} \le n^{-4}$) gives $\calG_{D'}(w)$ with $D' = O((\ln n)^5)$ with probability $1 - O(n^{-3}(\ln n)^{O(1)})$. Applying Lemma~\ref{lem:jr-tail}(1) with $t = \bar d_{\alpha - 2}$ yields failure probability $\exp(-\Omega(\bar d_{\alpha - 2}/D')) = \exp(-\Omega(n^{1 + \theta}/(\ln n)^6)) \ll n^{-100}$. Likewise, the same bounded-overlap and Lemma~\ref{lem:jr-tail}(1) argument for $I_\alpha(G)$ with $D_\alpha = O((\ln n)^4)$ and $t = \mu_\alpha$ yields $\Prob(I_\alpha(G) > 2\mu_\alpha) \le O(n^{-3}(\ln n)^{20}) + \exp(-\Omega(n^\theta/(\ln n)^4)) = O(n^{-3}(\ln n)^{20})$.
+\end{proof}
+
+We now bound the effect of deleting $S_0 = V(\calM_\alpha)$ from $G$ without ever conditioning on $\calH_\alpha(G)$.
+
+\begin{lemma}[Zero-conditioning $S_0$-deletion and deterministic Schur bound]\label{lem:s0-deletion}
+Let $S_0 := V(\calM_\alpha)$ be the vertex set of any maximum matching $\calM_\alpha$ of $\calH_\alpha(G)$, and put $V' := V \setminus S_0$, $G' := G - S_0$, $d'_v := \deg_{\calH_{\alpha - 1}(G')}(v)$, $\Delta d_v := d_v - d'_v$, and $\Delta C := C|_{V' \times V'} - C'$, where $C$ and $C'$ are the off-diagonal codegree matrices of $\calH_{\alpha - 1}(G)$ and $\calH_{\alpha - 1}(G')$. Then with probability $1 - O(n^{-3}(\ln n)^{20})$ in unconditioned $G(n, p)$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item $\max_{v \in V'} \dfrac{\Delta d_v}{\bar d} \;\le\; C_2\!\left(n^{\theta - 1}(\ln n)^2 + n^{-\theta}(\ln n)^6\right)$.
+\item $\dfrac{1}{\bar d}\|\Delta C\|_{2 \to 2} \;\le\; \dfrac{1}{\bar d}\|\Delta C\|_{\infty \to \infty} \;\le\; \dfrac{(\alpha - 2)\max_{u \in V'}\Delta d_u}{\bar d} \;=\; O\!\left(n^{\theta - 1}(\ln n)^3 + n^{-\theta}(\ln n)^7\right)$.
+\item Putting $\delta'_v := \dfrac{d'_v}{\bar d} - 1$:
+\begin{equation}\label{eq:delta-prime}
+\max_{v \in V'} |\delta'_v| \;\le\; C_3\, n^{-\min(\theta/2,\, 1 - \theta)}(\ln n)^{5/2}.
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Proof of (1).} Fix any vertex $v \in V$, and define $S_{-v} := \bigcup_{A \in \calI_\alpha(G - v)} A$. Two deterministic properties hold simultaneously:
+\begin{itemize}[leftmargin=1.5em]
+\item $S_{-v}$ is completely determined by $G - v$, hence is independent of the incident non-edge indicators $\xi_u := \bfone_{\{vu \notin E(G)\}}$ ($u \in V \setminus \{v\}$), which are i.i.d.\ $\mathrm{Bernoulli}(q)$.
+\item Whenever $v \in V' = V \setminus S_0$, no hyperedge $A \in \calM_\alpha$ contains $v$, so every $A \in \calM_\alpha$ belongs to $\calI_\alpha(G - v)$; therefore $S_0 \subseteq S_{-v}$ deterministically (for every maximum matching $\calM_\alpha$ at once, so no choice of matching leaks information).
+\end{itemize}
+Consequently, for every $v \in V'$,
+\[
+\Delta d_v \;\le\; Z_v \;:=\; \sum_{B' \in \calF_v} \prod_{u \in B'} \xi_u, \qquad \calF_v \;:=\; \bigl\{B' \in \calI_{\alpha - 2}(G - v) : B' \cap S_{-v} \neq \emptyset\bigr\}.
+\]
+Let $\calE_{\mathrm{host}}$ be the event of Lemma~\ref{lem:deg-conc}(4), so $\Prob(\calE_{\mathrm{host}}^c) = O(n^{-3}(\ln n)^{20})$. On $\calE_{\mathrm{host}}$, since $I_\alpha(G - v) \le I_\alpha(G) \le 2\mu_\alpha$ and $\deg_{\calH_{\alpha - 2}(G - v)}(w) \le \deg_{\calH_{\alpha - 2}(G)}(w) \le 2\bar d_{\alpha - 2}$, we have $|S_{-v}| \le 2\alpha\mu_\alpha$ and
+\begin{align*}
+\mu_{Z_v} \;:=\; \Exp_\xi[Z_v \mid G - v] \;=\; |\calF_v|\,q^{\alpha - 2}
+&\;\le\; |S_{-v}|\cdot 2\bar d_{\alpha - 2}\,q^{\alpha - 2}\\
+&\;\le\; (2\alpha\mu_\alpha)\cdot \frac{2(\alpha - 2)}{n - 1}\,\bar d \;=\; O\!\left(n^{\theta - 1}(\ln n)^2\,\bar d\right),
+\end{align*}
+using $\bar d_{\alpha - 2} q^{\alpha - 2} = \frac{\alpha - 2}{n - 1}\bar d$.
+
+Let $\calE_{\mathrm{co}} := \{\max_{u \neq v} M_{uv} \le D_2\}$ from Lemma~\ref{lem:deg-conc}(3) ($D_2 = O((\ln n)^4)$). In the hypergraph $\calF_v$ on ground set $\Omega = V \setminus \{v\}$, two sets $B'_1, B'_2 \in \calF_v$ share a variable $\xi_u$ iff $u \in B'_1 \cap B'_2$. If both $\prod_{w \in B'_1}\xi_w = 1$ and $\prod_{w \in B'_2}\xi_w = 1$, then $B'_2 \cup \{v\} \in \calI_{\alpha - 1}(G)$ contains both $v$ and $u$, so there are at most $M_{vu} \le D_2$ such $B'_2$ per $u \in B'_1$. Hence on $\calE_{\mathrm{co}}$, every active $B' \in \calF_v$ overlaps at most $D^* := (\alpha - 2) D_2 = O((\ln n)^5)$ other active sets in $\calF_v$. Applying Lemma~\ref{lem:jr-tail}(2) to $Z_v$ (conditioned on $G - v$) with $r := \lceil 4\ln n \rceil$ and $T := e\mu_{Z_v} + r D^* = O\bigl((n^{\theta - 1}(\ln n)^2 + n^{-\theta}(\ln n)^6)\bar d\bigr)$ yields
+\[
+\Prob_\xi\bigl(\{Z_v \ge T\} \cap \calE_{\mathrm{co}} \mid G - v\bigr) \;\le\; e^{-r} \;\le\; n^{-4}.
+\]
+Union bounding over all $v \in V$ and $\calE_{\mathrm{host}}^c \cup \calE_{\mathrm{co}}^c$ proves~(1).
+
+\emph{Proof of (2).} Every entry of $\Delta C = C|_{V' \times V'} - C'$ satisfies $\Delta C_{uv} = \#\{B \in \calI_{\alpha - 1}(G) : u, v \in B,\, B \cap S_0 \neq \emptyset\} \ge 0$, and $\Delta C$ is symmetric. Each $B \in \calI_{\alpha - 1}(G)$ containing $u \in V'$ and meeting $S_0$ contains at most $\alpha - 3 \le \alpha - 2$ other vertices $v \in V' \setminus \{u\}$, so
+\[
+\sum_{v \in V' \setminus \{u\}} \Delta C_{uv} \;\le\; (\alpha - 2)\,\Delta d_u.
+\]
+By Schur's test for symmetric nonnegative matrices, $\|\Delta C\|_{2 \to 2} \le \|\Delta C\|_{\infty \to \infty} \le (\alpha - 2)\max_{u \in V'}\Delta d_u$. Dividing by $\bar d$ and substituting~(1) yields~(2).
+
+\emph{Proof of (3).} Combine Lemma~\ref{lem:deg-conc}(2) and part~(1) via $|\delta'_v| \le |d_v/\bar d - 1| + \Delta d_v/\bar d$, noting that $n^{-\theta}(\ln n)^6 \ll n^{-\theta/2}(\ln n)^{5/2}$.
+\end{proof}
+
+% =====================================================================
+\section{Spectral Norm via Venn-Diagram Quadratic Energy}
+\label{sec:spectral}
+% =====================================================================
+
+Put $k := \alpha - 1$, so $\calH_{\alpha - 1}(G)$ is $k$-uniform and $\bar d = \frac{k}{n}\mu_k = \Theta(n^\theta)$. On unconditioned $G \sim G(n, p)$, define the centered off-diagonal codegree matrix $\tilde C := \frac{1}{\bar d}(C - \bar c_0(J - I))$, where $\bar c_0 := \frac{k - 1}{n - 1}\bar d = \binom{n - 2}{k - 2}q^{\binom{k}{2}}$ and $J$ is the all-ones matrix. Decompose
+\begin{equation}\label{eq:C-decomp}
+\tilde C \;=\; -\frac{k - 1}{(n - 1)q}\bigl(A_{\mathrm{adj}}(G) - p(J - I)\bigr) \;+\; \tilde R,
+\end{equation}
+where $\tilde R_{uu} = 0$ and, for $u \neq v$,
+\begin{equation}\label{eq:R-def}
+\tilde R_{uv} \;:=\; \frac{1}{\bar d}\sum_{\substack{B \in \binom{[n]}{k} \\ u, v \in B}} Y_{B, uv},
+\qquad
+Y_{B, uv} \;:=\; \bfone_{\{uv \notin E(G)\}}\!\left(\bfone_{\{E_B^\circ \cap E(G) = \emptyset\}} - q^{\binom{k}{2} - 1}\right),
+\end{equation}
+where $E_B^\circ := \binom{B}{2} \setminus \{uv\}$.
+To verify~\eqref{eq:C-decomp}, observe that $\bfone_{\{uv \notin E(G)\}} = q - (\bfone_{\{uv \in E(G)\}} - p)$, so summing $\bfone_{\{uv \notin E(G)\}} q^{\binom{k}{2} - 1}$ over all $\binom{n - 2}{k - 2}$ sets $B \ni u, v$ yields $\bar c_0 - \frac{\bar c_0}{q}(A_{\mathrm{adj}}(G)_{uv} - p)$, and dividing by $\bar d$ gives~\eqref{eq:C-decomp} identically.
+
+To control arbitrary $m$-set overlap clusters in $\Exp[\tr(\tilde R^{2r})]$ with no missing overlap topologies, we begin with an exact algebraic identity for the edge-to-vertex ratio of any $m$-tuple of $k$-sets.
+
+\begin{lemma}[Venn-diagram quadratic energy identity]\label{lem:venn}
+Fix an integer $m \ge 2$ and let $(D_1, \dots, D_m)$ be any $m$-tuple of $k$-element subsets of $[n]$ ($k \ge 2$). For each nonempty $S \subseteq [m]$, let $n_S := \bigl|\bigcap_{i \in S} D_i \setminus \bigcup_{j \notin S} D_j\bigr|$, so that $\sum_{S \ni i} n_S = k$ for every $i \in [m]$. Put $N := \bigl|\bigcup_{i = 1}^m D_i\bigr| = \sum_S n_S$ and $E := \bigl|\bigcup_{i = 1}^m \binom{D_i}{2}\bigr|$. Then
+\begin{equation}\label{eq:venn-bound}
+N - \frac{2E}{k - 1} \;\le\; -\max_{1 \le i < j \le m} \frac{|D_i \cap D_j|\bigl(k - |D_i \cap D_j|\bigr)}{k - 1}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Every vertex in the Venn region $S$ is adjacent in the graph $\bigcup_{i = 1}^m \binom{D_i}{2}$ to every other vertex in $\bigcup_{T : S \cap T \neq \emptyset} T$. Counting incidences yields
+\[
+2E \;=\; \sum_S n_S\left(\sum_{T :\, S \cap T \neq \emptyset} n_T - 1\right).
+\]
+Fix any pair $1 \le i < j \le m$. For each nonempty $S \subseteq [m]$, choose an anchor index $i(S) \in S$ by setting $i(S) := i$ whenever $\{i, j\} \subseteq S$, and $i(S) := \min S$ otherwise. Since $i(S) \in T$ implies $S \cap T \neq \emptyset$ and $\sum_{T \ni i(S)} n_T = k$, we obtain the exact identity
+\[
+\sum_{T :\, S \cap T \neq \emptyset} n_T - 1 \;=\; (k - 1) + \sum_{\substack{T :\, i(S) \notin T \\ S \cap T \neq \emptyset}} n_T.
+\]
+Multiplying by $n_S$, summing over all nonempty $S \subseteq [m]$, and retaining only the nonnegative terms with $\{i, j\} \subseteq S$ (for which $i(S) = i$) and $j \in T, i \notin T$ (which satisfy $S \cap T \neq \emptyset$ since $j \in S \cap T$) gives
+\[
+2E - (k - 1)N \;=\; \sum_S n_S \sum_{\substack{T :\, i(S) \notin T \\ S \cap T \neq \emptyset}} n_T \;\ge\; \left(\sum_{S \supseteq \{i, j\}} n_S\right)\left(\sum_{T \ni j,\, T \not\ni i} n_T\right) \;=\; |D_i \cap D_j|\bigl(k - |D_i \cap D_j|\bigr).
+\]
+Dividing by $-(k - 1)$ and maximizing over $1 \le i < j \le m$ establishes~\eqref{eq:venn-bound}.
+\end{proof}
+
+\begin{lemma}[Universal cluster expectation bound]\label{lem:cluster}
+Fix any constant integer $m \ge 2$ and $p \in (0, 1)$, and let $\calU_m(G)$ denote the set of ordered $m$-tuples $(D_1, \dots, D_m)$ of distinct $k$-independent sets in $G \sim G(n, p)$ ($k = \alpha - 1$) whose $2$-overlap graph $\calG(\mathbf{D})$ ($D_i \sim D_j \iff |D_i \cap D_j| \ge 2$) is connected. Then there exist constants $C_m, C'_m > 0$ depending only on $(m, p)$ such that
+\begin{equation}\label{eq:cluster-bound}
+\Exp\bigl[|\calU_m(G)|\bigr] \;\le\; C_m\, k^{C'_m}\!\left(\bar d + \bar d^m n^{-(m - 2)}\right).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Partition $\calU_m$ according to the Venn vector $\mathbf{n} = (n_S)_{\emptyset \neq S \subseteq [m]}$, of which there are at most $(k + 1)^{2^m} = k^{O(1)}$. The contribution of a fixed $\mathbf{n}$ is
+\[
+F(\mathbf{n}) \;:=\; \frac{n!}{(n - N)!\prod_S (n_S)!}\,q^{E(\mathbf{n})} \;\le\; \frac{n^N}{\prod_S (n_S)!}\,q^{E(\mathbf{n})}.
+\]
+By Stirling's lower bound $\ln(n_S!) \ge n_S \ln(n_S/e)$ and Jensen's inequality $\sum_S n_S\ln(n_S/N) \ge -N\ln(2^m)$ (using $N \ge k$, so $\sum_S \ln(n_S!) \ge N\ln(k/e) - mN\ln 2$), together with Lemma~\ref{lem:first-moment}(1) giving $\ln b = \frac{2\ln(en/k) + O(1)}{k - 1}$, there is a constant $C_1 = C_1(p)$ such that
+\[
+\ln F(\mathbf{n}) \;\le\; \left(N - \frac{2E(\mathbf{n})}{k - 1}\right)\ln\!\left(\frac{en}{k}\right) + C_1 m^2 k.
+\]
+Put $M := \lceil \frac{4C_1}{\ln b} \rceil m^2 + 20m$, a fixed constant depending only on $(m, p)$. We consider two cases.
+
+\emph{Case I (Some pair $i < j$ has $M \le |D_i \cap D_j| \le k - M$).} By Lemma~\ref{lem:venn},
+\[
+N - \frac{2E(\mathbf{n})}{k - 1} \;\le\; -\frac{M(k - M)}{k - 1} \;\le\; -\frac{M}{2}
+\]
+for all large~$n$. Since $\ln(en/k) = \frac{k\ln b}{2}(1 + o(1))$, we obtain $\ln F(\mathbf{n}) \le -\frac{M}{2}\ln(en/k) + C_1 m^2 k \le -10m\ln n$. Summing over at most $(k + 1)^{2^m}$ vectors contributes $O(n^{-9m}) \ll \bar d$.
+
+\emph{Case II (Every pair $i < j$ has either $|D_i \cap D_j| < M$ or $|D_i \cap D_j| > k - M$).} For $k > 3M$, the relation $i \equiv j \iff |D_i \cap D_j| > k - M$ is transitive (if $|D_i \cap D_j| > k - M$ and $|D_j \cap D_\ell| > k - M$, then $|D_i \cap D_\ell| > k - 2M > M$, forcing $|D_i \cap D_\ell| > k - M$), hence partitions $[m]$ into $t \in \{1, \dots, m\}$ ``tight clusters'' $P_1, \dots, P_t$ of sizes $p_1, \dots, p_t$ ($\sum p_a = m$).
+\begin{itemize}[leftmargin=1.5em]
+\item For each singleton cluster $P_a$ ($p_a = 1$), its unpinned expected count is $\mu_k = \frac{n\bar d}{k}$.
+\item For each multi-set cluster $P_a$ ($p_a \ge 2$), let $U_a := \bigcup_{i \in P_a} D_i$. Since the sets in $P_a$ are distinct, $|U_a| = k + s_a$ with $1 \le s_a \le (p_a - 1)M = O(1)$. Fix $D_{i_0} \in P_a$. Every vertex $y \in U_a \setminus D_{i_0}$ belongs to some $D_i \in P_a$ with $|D_i \cap D_{i_0}| \ge k - s_a$, so $y$ has at least $k - s_a$ non-edges to $D_{i_0}$, pairwise disjoint across distinct~$y$. Thus $|E(U_a)| \ge \binom{k}{2} + s_a(k - s_a)$. Choosing $U_a$ and $(D_i)_{i \in P_a}$ inside $U_a$ takes at most $\binom{n}{k + s_a}\binom{k + s_a}{s_a}^{p_a} \le \binom{n}{k}(\frac{n}{k})^{s_a} k^{O(1)}$ ways, and multiplying by $q^{|E(U_a)|} \le q^{\binom{k}{2}} O(k^2/n^2)^{s_a}$ gives unpinned expected count at most $\mu_k \cdot n^{-s_a} k^{O(1)} \le \bar d\, k^{O(1)}$ (maximized at $s_a = 1$).
+\item Between distinct tight clusters $P_1, \dots, P_t$: since $\calG(\mathbf{D})$ is connected, ordering $P_1, \dots, P_t$ along a spanning tree of the quotient graph guarantees $|U_a \cap (U_1 \cup \dots \cup U_{a - 1})| \ge 2$ for each $a = 2, \dots, t$, yielding at least $2(t - 1)$ inter-cluster vertex identifications. Meanwhile, every $D_i \in P_a$ and $D_j \in P_b$ ($a \neq b$) share fewer than $M$ vertices, so at most $\binom{m^2 M}{2} = O(1)$ edges are shared across distinct tight clusters, contributing at most a constant factor $b^{O(1)}$. Letting $t_1$ be the number of clusters with $p_a = 1$ and $t_2 := t - t_1$ the number with $p_a \ge 2$:
+\[
+\Exp\bigl[\#(\text{Case II with }(t_1, t_2))\bigr] \;\le\; k^{O(1)}\frac{(n\bar d)^{t_1} \bar d^{t_2}}{n^{2(t_1 + t_2 - 1)}} \;=\; k^{O(1)}\,\bar d^t\, n^{2 - t_1 - 2t_2}.
+\]
+Checking the three possible cases:
+\begin{enumerate}[label=(\roman*),leftmargin=1.5em]
+\item If $t_2 = 0$, then $t_1 = t = m \ge 2$, yielding $k^{O(1)}\,\bar d^m n^{-(m - 2)}$.
+\item If $t_2 = 1$ and $t_1 = 0$, then $t = 1$, yielding $k^{O(1)}\,\bar d$.
+\item If $t_2 \ge 1$ and $t \ge 2$, then $\bar d^t n^{2 - t_1 - 2t_2} = \bar d\cdot(\bar d/n)^{t - 1} n^{1 - t_2} \ll \bar d$ since $\bar d / n = O(n^{-\delta}) \ll 1$.
+\end{enumerate}
+\end{itemize}
+Summing over the finitely many partition types $(t_1, t_2)$ establishes~\eqref{eq:cluster-bound}.
+\end{proof}
+
+\begin{lemma}[Fixed-$2r$ trace bound and spectral norm of $\tilde R$ and $\tilde C$]\label{lem:trace}
+For every fixed integer $r \ge 1$ and constant $p \in (0, 1)$, there exist constants $C_{r,p}, C''_r > 0$ such that on unconditioned $G \sim G(n, p)$ with $\theta(n) \in [\delta, 1 - \delta]$,
+\begin{equation}\label{eq:trace-bound}
+\Exp\bigl[\tr(\tilde R^{2r})\bigr] \;\le\; C_{r,p}\, n\left(\frac{k^{C''_r}}{\bar d}\right)^r.
+\end{equation}
+Consequently, for every fixed $\varepsilon_0 > 0$, setting $r := \lceil 5/\varepsilon_0 \rceil$, uniformly over all sequences $\varepsilon(n) \ge \varepsilon_0$ and $\theta(n) \in [\delta, 1 - \delta]$ we have
+\begin{equation}\label{eq:spec-bound}
+\Prob\!\left(\|\tilde R\|_{2 \to 2} \ge n^{-\theta(n)/2 + \varepsilon(n)}\right) \;=\; O\!\left(n^{-7}\right),
+\qquad
+\Prob\!\left(\|\tilde C\|_{2 \to 2} \ge 2\,n^{-\theta(n)/2 + \varepsilon(n)}\right) \;=\; O\!\left(n^{-7}\right).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Expanding $\tr(\tilde R^{2r})$ from~\eqref{eq:R-def} gives
+\[
+\Exp\bigl[\tr(\tilde R^{2r})\bigr] \;=\; \frac{1}{\bar d^{2r}}\sum_{\substack{v_1, \dots, v_{2r} \in [n] \\ v_i \neq v_{i + 1}}} \;\sum_{\substack{B_1, \dots, B_{2r} \in \binom{[n]}{k} \\ e_i \subset B_i}} \Exp\!\left[\prod_{i = 1}^{2r} Y_{B_i, e_i}\right], \qquad e_i := \{v_i, v_{i + 1}\}
+\]
+(indices modulo $2r$). We bound this sum in three steps.
+
+\emph{Step 1 (Cancellation rule).} If some $i \in [2r]$ has $E_i^\circ := \binom{B_i}{2} \setminus \{e_i\}$ disjoint from $\bigcup_{j \neq i}\binom{B_j}{2}$, then conditioning on all edges outside $E_i^\circ$ gives $\Exp[Y_{B_i, e_i} \mid \text{rest}] = 0$, so $(\mathbf{v}, \mathbf{B})$ contributes~$0$.
+
+\emph{Step 2 (Universal expectation bound).} Put $p_0 := q^{\binom{k}{2} - 1}$ and $U_{\mathrm{all}} := \bigcup_{i = 1}^{2r}\binom{B_i}{2}$. Expanding $Y_{B_i, e_i} = \bfone_{\{e_i \notin E\}}(\bfone_{\{E_i^\circ \text{ empty}\}} - p_0)$ over subsets $S \subseteq [2r]$ and writing $U_S := \bigcup_{i \in S}\binom{B_i}{2} \cup \{e_1, \dots, e_{2r}\}$, subadditivity gives $|U_{\mathrm{all}}| \le |U_S| + (2r - |S|)(\binom{k}{2} - 1)$, whence $p_0^{2r - |S|} q^{|U_S|} \le q^{|U_{\mathrm{all}}|}$ for every $S \subseteq [2r]$. By the triangle inequality,
+\begin{equation}\label{eq:univ-exp}
+\left|\Exp\!\left[\prod_{i = 1}^{2r} Y_{B_i, e_i}\right]\right| \;\le\; 2^{2r}\, q^{|U_{\mathrm{all}}|}.
+\end{equation}
+
+\emph{Step 3 (Component factorization).} Let $\{D_1, \dots, D_m\}$ ($1 \le m \le 2r$) denote the distinct sets among $\{B_1, \dots, B_{2r}\}$, and let $\calC_1, \dots, \calC_c$ be the connected components of the $2$-overlap graph $\calG(\mathbf{D})$, having sizes $m_1, \dots, m_c$ ($\sum m_s = m$) and walk-step multiplicities $w_s := |\{i \in [2r] : B_i \in \calC_s\}|$ ($\sum w_s = 2r$).
+\begin{itemize}[leftmargin=1.5em]
+\item By Step~1, every singleton component ($m_s = 1$) must be visited at least twice ($w_s \ge 2$), while every component with $m_s \ge 2$ satisfies $w_s \ge m_s$.
+\item Between distinct components $\calC_s$ and $\calC_{s'}$, every $D_a \in \calC_s$ and $D_b \in \calC_{s'}$ share at most one vertex, so the edge sets $E(\calC_1), \dots, E(\calC_c)$ are pairwise disjoint and $q^{|U_{\mathrm{all}}|} = \prod_{s = 1}^c q^{|E(\calC_s)|}$ factors completely.
+\item Because $v_1 \to \dots \to v_{2r} \to v_1$ is a closed walk, the vertex-intersection graph on $\{\calC_1, \dots, \calC_c\}$ is connected. Ordering $\calC_1, \dots, \calC_c$ along a spanning tree leaves $\calC_1$ unpinned and pins at least one vertex of each $\calC_2, \dots, \calC_c$ to an earlier component (any additional identifications only further divide by $\Omega(n/k)$).
+\item For each fixed walk-assignment pattern ($O_r(1)$ choices) and vertex-location assignment inside the sets ($O(k^{2r})$ choices):
+\begin{itemize}
+\item For $m_s = 1$ ($w_s \ge 2$), the pinned expected count is $\bar d$, so $\bar d / \bar d^{w_s} = \bar d^{-(w_s - 1)} \le \bar d^{-w_s / 2}$.
+\item For $m_s \ge 2$ ($w_s \ge m_s$), by Lemma~\ref{lem:cluster} the pinned expected count is at most $\frac{m_s k}{n}\Exp[|\calU_{m_s}|] \le k^{O(1)}(\frac{\bar d}{n} + \bar d^{m_s} n^{-(m_s - 1)})$. Dividing by $\bar d^{w_s}$ yields
+\[
+k^{O(1)}\,\bar d^{-w_s / 2}\left(\frac{1}{n\bar d^{w_s/2 - 1}} + \frac{\bar d^{m_s - w_s/2}}{n^{m_s - 1}}\right).
+\]
+Since $w_s \ge m_s \ge 2$ and $\theta \le 1 - \delta$, the first bracketed term is at most $n^{-1}$ and the second is at most $\bar d^{m_s/2} n^{-(m_s - 1)} = O(n^{1 - m_s(1 - \theta/2)}) \le O(n^{-\delta}) \ll 1$.
+\item For the single unpinned component $\calC_1$, the unpinned count equals $\frac{n}{m_1 k}$ times the pinned bound, contributing one overall factor of~$n$.
+\end{itemize}
+\end{itemize}
+Multiplying across $s = 1, \dots, c$ with $\sum_{s = 1}^c w_s = 2r$ gives $\Exp[\tr(\tilde R^{2r})] \le C_{r,p}\, n\,(k^{C''_r}/\bar d)^r$, proving~\eqref{eq:trace-bound}.
+
+Finally, since $\tilde R$ is symmetric, $\|\tilde R\|_{2 \to 2}^{2r} \le \tr(\tilde R^{2r})$. Applying Markov's inequality with the fixed constant $r := \lceil 5/\varepsilon_0 \rceil$ yields
+\begin{align*}
+\Prob\!\left(\|\tilde R\|_{2 \to 2} \ge n^{-\theta(n)/2 + \varepsilon(n)}\right)
+&\;\le\; \frac{C_{r,p}\, n\,(k^{C''_r}/\bar d)^r}{n^{-r\theta(n) + 2r\varepsilon(n)}}\\
+&\;=\; O\!\left(n^{1 - 2r\varepsilon_0}(\ln n)^{C''_r r}\right)
+\;=\; O\!\left(n^{-9}(\ln n)^{C''_r r}\right)
+\;=\; O\!\left(n^{-7}\right).
+\end{align*}
+For $\tilde C$ in~\eqref{eq:C-decomp}, the centered adjacency matrix satisfies $\|A_{\mathrm{adj}}(G) - p(J - I)\|_{2 \to 2} \le 3\sqrt{n}$ with probability $1 - O(n^{-10})$ by the standard F\"uredi--Koml\'os trace bound~\cite{FurediKomlos1981}, so $\frac{k - 1}{(n - 1)q}\|A_{\mathrm{adj}}(G) - p(J - I)\|_{2 \to 2} = O(\frac{\ln n}{\sqrt{n}}) = o(n^{-\theta(n)/2})$ since $\theta(n) \le 1 - \delta$. The triangle inequality then gives the second bound in~\eqref{eq:spec-bound}.
+\end{proof}
+
+% =====================================================================
+\section{Proofs of Theorems~\ref{thm:exact-id} and~\ref{thm:clt}}
+\label{sec:proof-main}
+% =====================================================================
+
+We now combine the deterministic certificate, the unconditioned high-probability estimates, and Sherman--Morrison--Neumann inversion to prove Theorems~\ref{thm:exact-id} and~\ref{thm:clt}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:exact-id}]
+Fix $p \in (0, 1)$ and $\delta \in (0, 1/4)$, and let $\theta(n) \in [\delta, 1 - \delta]$. Define
+\[
+\eta(n) \;:=\; \frac{1}{2}\min\!\left(\frac{\theta(n)}{2},\; 1 - \theta(n)\right) \;\ge\; \frac{\delta}{4},
+\qquad
+\varepsilon(n) \;:=\; \frac{\eta(n)}{2} \;\ge\; \frac{\delta}{8} \;=:\; \varepsilon_0.
+\]
+Let $r := \lceil 5/\varepsilon_0 \rceil = \lceil 40/\delta \rceil$ and $t := \lceil 4/\delta \rceil + 1$; note that both $r$ and $t$ are fixed constants depending only on~$\delta$.
+
+\emph{Step 1 (High-probability event in both $G(n, p)$ and $G(n, m)$).} Intersect the events of Lemma~\ref{lem:h-alpha-tree} ($\calE_{\mathrm{tree}}$, failure probability $O(n^{-\delta}(\ln n)^4)$), Lemma~\ref{lem:s0-deletion} (failure probability $O(n^{-3}(\ln n)^{20})$), and Lemma~\ref{lem:trace} with $\varepsilon_0 = \delta/8$ (failure probability $O(n^{-7})$). In $G(n, p)$, all three hold simultaneously w.h.p. In $G(n, m)$ with $p_n = m/\binom{n}{2} = p + O(n^{-2})$, Lemma~\ref{lem:h-alpha-tree} already holds directly via~\eqref{eq:gnm-mono}, while the events of Lemmas~\ref{lem:s0-deletion} and~\ref{lem:trace} transfer via Pittel's inequality~\cite{Pittel1982}:
+\[
+\Prob_{G(n, m)}(\calE^c) \;\le\; O(n)\,\Prob_{G(n, p_n)}(\calE^c) \;=\; O\!\left(n^{-2}(\ln n)^{20}\right) \;\to\; 0.
+\]
+Hence all three events hold simultaneously w.h.p.\ in both $G(n, p)$ and $G(n, m)$.
+
+\emph{Step 2 (Exact decomposition and bounds on $E$).} On this intersection, $\calH_\alpha(G_n)$ is a linear Berge-acyclic hypergraph of component size at most $K - 1 = \lfloor 1/\delta \rfloor + 1$, so $\nu^*(\calH_\alpha(G_n)) = \nu(\calH_\alpha(G_n)) \in \mathbb{Z}_{\ge 0}$. Also $|S_0| = \alpha\,\nu(\calH_\alpha(G_n)) \le 2\alpha\mu_\alpha = O(n^{\theta(n)}\ln n)$, so $n' := |V'| = n - |S_0| = n\bigl(1 - O(n^{\theta(n) - 1}\ln n)\bigr)$. Let $A'$ be the $n' \times |\calI_{\alpha - 1}(G_n')|$ incidence matrix of $\calH_{\alpha - 1}(G_n')$, put $M' := A'(A')^\top$, and define the symmetric matrix
+\begin{equation}\label{eq:E-def}
+E \;:=\; \frac{1}{\bar d} M' - I_{n'} - \frac{\alpha - 2}{n'} J_{n'}.
+\end{equation}
+We verify three bounds on $E$:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item \emph{Exact action on $\bfone_{n'}$:} Since $(M'\bfone_{n'})_v = d'_v + \sum_{u \neq v} C'_{vu} = (\alpha - 1)d'_v = (\alpha - 1)\bar d(1 + \delta'_v)$ and $\bigl((I_{n'} + \frac{\alpha - 2}{n'}J_{n'})\bfone_{n'}\bigr)_v = \alpha - 1$, we have the exact identity
+\begin{equation}\label{eq:E1-exact}
+(E\bfone_{n'})_v \;=\; (\alpha - 1)\delta'_v \qquad \forall\, v \in V'.
+\end{equation}
+By Lemma~\ref{lem:s0-deletion}(3) and $\min(\theta/2, 1 - \theta) = 2\eta(n)$,
+\begin{equation}\label{eq:E1-inf}
+\|E\bfone_{n'}\|_\infty \;=\; (\alpha - 1)\|\delta'\|_\infty \;=\; O\!\left(n^{-2\eta(n)}(\ln n)^{7/2}\right).
+\end{equation}
+
+\item \emph{Spectral norm $\|E\|_{2 \to 2}$:} Write
+\[
+E \;=\; \diag(\delta') - \frac{\alpha - 2}{n'} I_{n'} + \tilde C|_{V' \times V'} - \frac{1}{\bar d}\Delta C + \left(\frac{\alpha - 2}{n - 1} - \frac{\alpha - 2}{n'}\right)(J_{n'} - I_{n'}).
+\]
+We bound each of the five terms in operator norm against $n^{-\eta(n)}$:
+\begin{itemize}[leftmargin=1.5em]
+\item $\|\diag(\delta')\|_{2 \to 2} = \|\delta'\|_\infty = O(n^{-2\eta(n)}(\ln n)^{5/2}) \ll n^{-\eta(n)}$ by Lemma~\ref{lem:s0-deletion}(3).
+\item $\frac{\alpha - 2}{n'}\|I_{n'}\|_{2 \to 2} = O(n^{-1}\ln n) \ll n^{-\eta(n)}$ (since $\eta(n) \le 1/4$).
+\item $\|\tilde C|_{V' \times V'}\|_{2 \to 2} \le \|\tilde C\|_{2 \to 2} \le 2 n^{-\theta(n)/2 + \varepsilon(n)}$ by Lemma~\ref{lem:trace}. Since $2\eta(n) = \min(\theta(n)/2, 1 - \theta(n)) \le \theta(n)/2$ and $\varepsilon(n) = \eta(n)/2$, we have $-\theta(n)/2 + \varepsilon(n) \le -\frac{3}{2}\eta(n) < -\eta(n)$.
+\item By the $\theta$-dependent Schur bound of Lemma~\ref{lem:s0-deletion}(2),
+\[
+\frac{1}{\bar d}\|\Delta C\|_{2 \to 2} \;=\; O\!\left(n^{\theta(n) - 1}(\ln n)^3 + n^{-\theta(n)}(\ln n)^7\right).
+\]
+Because $\theta(n) - 1 = -(1 - \theta(n)) \le -2\eta(n)$ and $-\theta(n) = -2(\theta(n)/2) \le -4\eta(n)$, both terms are $O(n^{-2\eta(n)}(\ln n)^7) \ll n^{-\eta(n)}$ uniformly for all $\theta(n) \in [\delta, 1 - \delta]$.
+\item The rank-one shift satisfies
+\begin{align*}
+\left|\frac{\alpha - 2}{n - 1} - \frac{\alpha - 2}{n'}\right| \|J_{n'} - I_{n'}\|_{2 \to 2}
+&\;\le\; \frac{(\alpha - 2)|S_0|}{n - 1}\\
+&\;=\; O\!\left(n^{\theta(n) - 1}(\ln n)^2\right) \;=\; O\!\left(n^{-2\eta(n)}(\ln n)^2\right) \;\ll\; n^{-\eta(n)}.
+\end{align*}
+\end{itemize}
+Summing the five bounds gives
+\begin{equation}\label{eq:E-spec}
+\|E\|_{2 \to 2} \;\le\; n^{-\eta(n)} \;\ll\; 1
+\end{equation}
+for all sufficiently large~$n$. In particular, $I_{n'} + E \succeq \frac{1}{2} I_{n'} \succ 0$ and $M' = \bar d(I_{n'} + \frac{\alpha - 2}{n'} J_{n'} + E) \succ 0$ are strictly positive definite.
+
+\item \emph{$\ell_\infty \to \ell_\infty$ operator norm:} For every $u \in V'$,
+\begin{align*}
+\sum_{v \in V'} |E_{uv}|
+&\;\le\; |\delta'_u| + \frac{\alpha - 2}{n'} + \frac{1}{\bar d}\sum_{v \in V' \setminus \{u\}} C'_{uv} + \frac{\alpha - 2}{n'}(n' - 1)\\
+&\;=\; (\alpha - 2)(2 + \delta'_u) + |\delta'_u| + O\!\left(\frac{\alpha}{n'}\right) \;\le\; 4\alpha,
+\end{align*}
+so $\|E\|_{\infty \to \infty} \le 4\alpha$.
+\end{enumerate}
+
+\emph{Step 3 (Sherman--Morrison reduction and finite-truncation Neumann inversion).} Set $x := (M')^{-1}\bfone_{n'}$ and $y := \bar d x$, so that $(I_{n'} + \frac{\alpha - 2}{n'} J_{n'} + E)y = \bfone_{n'}$. Putting $c := \frac{\alpha - 2}{n'}(\bfone_{n'}^\top y) \in \mathbb{R}$, this equation becomes $(I_{n'} + E)y = (1 - c)\bfone_{n'}$, whence $y = (1 - c)w$ where $w := (I_{n'} + E)^{-1}\bfone_{n'}$. Taking inner products with $\bfone_{n'}$ yields
+\begin{equation}\label{eq:sm-formula}
+1 - c \;=\; \frac{1}{1 + \dfrac{\alpha - 2}{n'}(\bfone_{n'}^\top w)},
+\qquad
+x \;=\; \frac{1 - c}{\bar d}\,w.
+\end{equation}
+Using the exact identity $w - \bfone_{n'} = -(I_{n'} + E)^{-1}(E\bfone_{n'})$ and the $t$-step finite Neumann expansion (with the fixed constant $t = \lceil 4/\delta \rceil + 1$),
+\begin{equation}\label{eq:neumann}
+w - \bfone_{n'} \;=\; \sum_{j = 0}^{t - 1} (-1)^{j + 1} E^j(E\bfone_{n'}) \;+\; (-1)^{t + 1} E^t (I_{n'} + E)^{-1}(E\bfone_{n'}).
+\end{equation}
+We bound every term in $\ell_\infty$:
+\begin{itemize}[leftmargin=1.5em]
+\item For each $0 \le j \le t - 1$, using $\|E\|_{\infty \to \infty} \le 4\alpha$ and~\eqref{eq:E1-inf},
+\begin{align*}
+\bigl\|E^j(E\bfone_{n'})\bigr\|_\infty
+&\;\le\; (4\alpha)^j \|E\bfone_{n'}\|_\infty \;=\; O\!\left(n^{-2\eta(n)}(\ln n)^{j + 7/2}\right)\\
+&\;\le\; O\!\left(n^{-\delta/2}(\ln n)^{t + 5/2}\right) \;=\; o(1).
+\end{align*}
+\item For the single remainder term at $j = t$, using $\|\cdot\|_\infty \le \|\cdot\|_2$,~\eqref{eq:E-spec}, and~\eqref{eq:E1-inf},
+\begin{align*}
+\bigl\|E^t(I_{n'} + E)^{-1}(E\bfone_{n'})\bigr\|_\infty
+&\;\le\; \|E\|_{2 \to 2}^t \cdot \frac{1}{1 - \|E\|_{2 \to 2}} \cdot \sqrt{n'}\|E\bfone_{n'}\|_\infty\\
+&\;\le\; n^{-t\eta(n)}\cdot 2\sqrt{n}\cdot O\!\left(n^{-2\eta(n)}(\ln n)^{7/2}\right)
+\;=\; O\!\left(n^{\frac{1}{2} - (t + 2)\eta(n)}(\ln n)^{7/2}\right).
+\end{align*}
+Since $\eta(n) \ge \delta/4$ and $t = \lceil 4/\delta \rceil + 1$, we have $(t + 2)\eta(n) \ge (\frac{4}{\delta} + 3)\frac{\delta}{4} = 1 + \frac{3\delta}{4}$, so $\frac{1}{2} - (t + 2)\eta(n) \le -\frac{1}{2} - \frac{3\delta}{4} < -\frac{1}{2}$ and the remainder is $O(n^{-1/2}) = o(1)$.
+\end{itemize}
+Therefore $\|w - \bfone_{n'}\|_\infty = o(1)$. It follows that $w_v = 1 + o(1) > 0$ uniformly over $v \in V'$, $1 - c = \frac{1 + o(1)}{\alpha - 1} > 0$, and $x_v = \frac{1 + o(1)}{(\alpha - 1)\bar d} > 0$ for every $v \in V'$. Setting $u := (A')^\top x$, every hyperedge $B \in \calI_{\alpha - 1}(G_n')$ receives strictly positive weight
+\[
+u_B \;=\; \sum_{v \in B} x_v \;=\; \frac{1 + o(1)}{\bar d} \;>\; 0,
+\]
+and $A' u = A'(A')^\top x = M' x = \bfone_{n'}$ identically. By Lemma~\ref{lem:lp-duality}(3), $\chi_f(G_n) = \frac{n - \nu(\calH_\alpha(G_n))}{\alpha - 1}$ with exact equality.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:clt}]
+Fix $p \in (0, 1)$, $\delta \in (0, 1/4)$, and $\theta(n) \in [\delta, 1 - \delta]$. By Theorem~\ref{thm:exact-id}, the event $\calE_{\mathrm{eq}} := \bigl\{\chi_f(G_n) = \frac{n - \nu(\calH_\alpha(G_n))}{\alpha - 1}\bigr\}$ holds w.h.p.\ in both $G(n, p)$ and $G(n, m)$. On $\calE_{\mathrm{eq}}$,
+\[
+\frac{\chi_f(G_n) - \dfrac{n - \Exp[\nu(\calH_\alpha(G_n))]}{\alpha - 1}}{\sqrt{\mu_\alpha(n)}/(\alpha - 1)} \;=\; -\frac{\nu\bigl(\calH_\alpha(G_n)\bigr) - \Exp\bigl[\nu(\calH_\alpha(G_n))\bigr]}{\sqrt{\mu_\alpha(n)}}.
+\]
+By Lemma~\ref{lem:efron-stein}(1) (for $G(n, p)$) and Lemma~\ref{lem:gnm-coupling} (transferring both the distribution and the centering to $G(n, m)$ up to $O(n^{\theta - 1}(\ln n)^2) = o(\sqrt{\mu_\alpha})$), the right-hand side converges in distribution to $-\calN(0, 1) \stackrel{d}{=} \calN(0, 1)$, proving~\eqref{eq:clt}. The explicit centering expansion~\eqref{eq:centering} holds directly by Lemma~\ref{lem:efron-stein}(2), with $\Exp[W] = O(\Exp[P_1]) = O(n^{2\theta - 1}(\ln n)^2)$ dominated by the cherry hypertree ($|E(H)| = 2$).
+
+Finally, since $\alpha - 1 = \Theta(\ln n)$, the Gaussian limit law~\eqref{eq:clt} immediately implies that for any fixed $\varepsilon \in (0, 1/2)$, the shortest interval capturing $\chi_f(G_n)$ with probability at least $1 - \varepsilon$ has length $\Theta(\sqrt{\mu_\alpha(n)}/(\alpha - 1)) = \Theta(n^{\theta(n)/2}/\ln n)$, proving~\eqref{eq:width}. At $p = 1/2$ and $\theta(n) = \delta$, comparing against Chan's~\cite{Chan2026} concentration width $n^{\frac{1}{2}\max\{\delta, 1 - \delta\} + o(1)} = n^{(1 - \delta)/2 + o(1)}$ for $\chi(G(n, 1/2))$ gives the width ratio $n^{(1 - \delta)/2 - \delta/2 + o(1)} = n^{1/2 - \delta + o(1)}$.
+\end{proof}
+
+% =====================================================================
+\section{Isolated-Vertex Failure, Polytope Collar Heuristic, and Integrality Gap}
+\label{sec:collar}
+% =====================================================================
+
+We now prove the one-sided isolated-vertex failure bound (Theorem~\ref{thm:iso-failure}), discuss the heuristic polytope collar motivating Conjecture~\ref{conj:collar}, and deduce Corollary~\ref{cor:integrality-gap} from Heckel's theorem~\cite{Heckel2018}.
+
+\subsection{Proof of Theorem~\ref{thm:iso-failure}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:iso-failure}]
+Fix $p \in (0, 1)$ and $c \in (0, e^{-2})$, and let $n \to \infty$ along a sequence with $\mu_\alpha(n) = (c + o(1))\ln n$. Then $\theta(n) = \frac{\ln(c\ln n)}{\ln n} \to 0^+$. By Lemma~\ref{lem:first-moment}(2)--(3), $\mu_{\alpha + 1} = O(n^{-1}(\ln n)^2) \to 0$ (so $\alpha(G(n, p)) \le \alpha$ w.h.p.), while the same calculation as~\eqref{eq:linearity-sum} holds uniformly as $\theta(n) \to 0^+$ (i.e., when $\mu_\alpha = (c + o(1))\ln n$), giving $\sum_{r = 2}^{\alpha - 1}\Exp[P_r] = O(n^{-1}(\ln n)^5) \to 0$ and $\Exp[P_1] = O(n^{-1}(\ln n)^4) \to 0$ (so all $\alpha$-independent sets are pairwise disjoint w.h.p.\ and $\nu^*(\calH_\alpha) = \nu(\calH_\alpha) = I_\alpha$). In addition,
+\[
+\bar d \;=\; \Exp[d_v] \;=\; e^2 \mu_\alpha(1 + o(1)) \;=\; (\lambda + o(1))\ln n, \qquad \lambda \;:=\; c e^2 \;\in\; (0, 1).
+\]
+Let $Z_0 := |I_0| = \sum_{v \in V}\bfone_{\{d_v = 0\}}$ denote the number of isolated vertices of $\calH_{\alpha - 1}(G(n, p))$.
+
+\emph{First moment.} Conditioned on $U_v = N_G^c(v)$ with $|m - (n - 1)q| \le 5\sqrt{n\ln n}$ (which holds w.p.\ $1 - O(n^{-48})$), $d_v = I_{\alpha - 2}(G[U_v])$ has conditional mean $\mu_v(m) = \bar d(1 + O((\ln n)^{3/2}/\sqrt{n})) = \bar d + o(1)$ and pair-correlation ratio $\Delta_v / \mu_v(m) = O(n^{-1}(\ln n)^3)$. By the Stein--Chen Poisson approximation bound for positively related indicators~\cite[Theorem~2.C]{BarbourHolstJanson1992} (see also~\cite[Theorem~6.24]{JansonLuczakRucinski2000}, exactly as in Lemma~\ref{lem:poisson}), $\dtv(d_v \mid U_v,\, \Pois(\mu_v(m))) = O(n^{-1}(\ln n)^3)$. Since $e^{-\bar d} = n^{-\lambda + o(1)} \gg n^{-1}(\ln n)^3$ (as $\lambda < 1$),
+\[
+\Prob(d_v = 0) \;=\; e^{-\bar d}(1 + o(1)) \;=\; n^{-\lambda + o(1)},
+\qquad
+\Exp[Z_0] \;=\; n^{1 - \lambda + o(1)} \;\to\; \infty.
+\]
+
+\emph{Second moment.} For distinct $u, v \in V$, $\{d_u = 0,\, d_v = 0\} = \{X_{uv} = 0\}$, where $X_{uv} := \#\{B \in \calI_{\alpha - 1}(G) : B \cap \{u, v\} \neq \emptyset\}$ has mean $\mu_{uv} = 2\bar d - \Exp[M_{uv}] = 2\bar d - O(n^{-1}(\ln n)^2)$ and overlap sum $\Delta_{uv} \le 2\Delta_u + O(\bar d^2 \alpha^2/n) = O(\bar d \cdot n^{-1}(\ln n)^3)$ (noting that pairs of $(\alpha - 1)$-sets meeting $\{u, v\}$ through the same vertex or intersecting in $\ge 2$ vertices contribute $O(n^{-1}(\ln n)^4) = o(1)$). By Janson's inequality~\cite{Janson1990},
+\begin{align*}
+\Prob(d_u = 0,\, d_v = 0)
+&\;\le\; \exp\!\left(-\frac{\mu_{uv}^2}{\mu_{uv} + \Delta_{uv}}\right)\\
+&\;=\; \exp\!\left(-2\bar d\bigl(1 - O(n^{-1}(\ln n)^3)\bigr)\right) \;=\; (1 + o(1))\,\Prob(d_u = 0)^2.
+\end{align*}
+Hence $\Var(Z_0) \le \Exp[Z_0] + o(\Exp[Z_0]^2) = o(\Exp[Z_0]^2)$, so Chebyshev's inequality yields $Z_0 = (1 + o(1))\Exp[Z_0] = n^{1 - c e^2 + o(1)}$ w.h.p. Substituting $|I_0| = Z_0$ into Lemma~\ref{lem:lp-duality}(2) yields~\eqref{eq:iso-failure}.
+\end{proof}
+
+\subsection{Heuristic Motivation for Conjecture~\ref{conj:collar}}
+
+For random $r$-uniform hypergraphs of \emph{fixed} uniformity~$r$, Krivelevich~\cite{Krivelevich1996} (with an alternative proof by Devlin and Kahn~\cite{DevlinKahn2017}) proved that a perfect fractional matching ($A u = \bfone$, $u \ge 0$) appears at the exact stopping time when the last isolated vertex disappears, corresponding to average degree $\bar d \approx \ln n$. At that threshold, the number of hyperedges is $m \approx \frac{n\ln n}{r} \gg n$, so there are far more variables than constraints and isolated vertices are the sole obstruction.
+
+In our setting, however, the uniformity $k = \alpha - 1 \sim \frac{2\ln n}{\ln b}$ grows logarithmically with~$n$. Consequently, at $\mu_\alpha(n) = c\ln n$ (where $\bar d = (c e^2 + o(1))\ln n$), the total number of hyperedges of $\calH_{\alpha - 1}(G(n, p))$ is only linear in~$n$:
+\begin{equation}\label{eq:collar-edge-count}
+m_{\alpha - 1} \;=\; I_{\alpha - 1}\bigl(G(n, p)\bigr) \;=\; \bigl(1 + o(1)\bigr)\frac{n\bar d}{\alpha - 1} \;=\; \bigl(1 + o(1)\bigr)\frac{c e^2 \ln b}{2}\,n.
+\end{equation}
+Writing each column $a_j$ of $A'$ as $a_j = \frac{\alpha - 1}{n'}\bfone + z_j$ with $z_j \in \bfone^\perp \cong \mathbb{R}^{n' - 1}$, the existence of $u \ge 0$ with $A' u = \bfone$ is equivalent to the convex-hull condition
+\[
+\mathbf{0} \;\in\; \conv(z_1, \dots, z_{m'}) \;\subset\; \mathbb{R}^{n' - 1}.
+\]
+In the classical model of $m'$ i.i.d.\ vectors in $\mathbb{R}^{n' - 1}$ whose distribution is centrally symmetric and in general position, Wendel's theorem~\cite{Wendel1962} gives $\Prob(\mathbf{0} \in \conv(z_1, \dots, z_{m'})) = \Prob(\Bin(m' - 1, 1/2) \ge n' - 1)$, exhibiting a transition at $m' = 2n'$. We emphasize that Wendel's hypotheses do \emph{not} apply to $\calH_{\alpha - 1}(G')$: centered $k$-subset indicator vectors are neither centrally symmetric nor in general position, nor does $m' < n'$ by itself prove infeasibility (a partition into $n'/(\alpha - 1)$ disjoint sets would still be feasible, although random subsets do not align). Nonetheless, $m_{\alpha - 1} = 2n$ in~\eqref{eq:collar-edge-count} corresponds to
+\[
+c_{\mathrm{collar}}(p) \;:=\; \frac{4}{e^2 \ln b},
+\]
+and empirical tests on random $k$-uniform hypergraphs (Section~\ref{sec:verification}, Suite~5) show feasibility switching sharply near $m = 2n$ even when minimum degree is large and zero isolated vertices are present. Comparing $c_{\mathrm{collar}}(p)$ with the isolated-vertex threshold $c_{\mathrm{iso}} = e^{-2}$ yields the crossover at $\ln b = 4$, i.e., $p = 1 - e^{-4} \approx 0.9817$, and motivates Conjecture~\ref{conj:collar}: $c_*(p) = \max(e^{-2}, \frac{4}{e^2\ln b})$. Determining the true threshold of~\eqref{eq:exact-id} across the open collar $[e^{-2}\ln n,\, n^\delta]$ remains an appealing open problem.
+
+\subsection{Proofs of Corollaries~\ref{cor:integrality-gap} and~\ref{cor:roundup}}
+
+\begin{proof}[Proof of Corollary~\ref{cor:integrality-gap}]
+Fix $p \in (0, 1)$, $\delta \in (0, 1/4)$, and $\theta(n) \in [\delta, 1 - \delta]$. By Heckel~\cite[Theorem~1]{Heckel2018}, with high probability
+\begin{equation}\label{eq:heckel-thm}
+\chi\bigl(G(n, p)\bigr) \;=\; \frac{n}{\gamma(n) - x_0(n) + o(1)},
+\end{equation}
+where $x_0(n) \in [0, \Delta(n)]$ is the smallest nonnegative solution of $h(x) \le 0$ for
+\[
+h(x) \;:=\; \bigl(1 - \Delta(n) + x\bigr)\log_b\bigl(1 - \Delta(n) + x\bigr) + \frac{\bigl(\Delta(n) - x\bigr)\bigl(1 - \Delta(n)\bigr)}{2}.
+\]
+Meanwhile, by Theorem~\ref{thm:exact-id} (or even the weaker leading-order bound $n/\chi_f = \alpha - 1 + o(1)$) and Lemma~\ref{lem:first-moment}(4), since $\nu(\calH_\alpha) \le I_\alpha = O_p(n^{1 - \delta})$, we have with high probability
+\begin{equation}\label{eq:chif-rate}
+\frac{n}{\chi_f(G(n, p))} \;=\; \frac{\alpha - 1}{1 - \nu(\calH_\alpha)/n} \;=\; \alpha - 1 + O_p(n^{-\delta}\ln n) \;=\; \gamma(n) + 2\log_b e - \theta(n) + O\!\left(\frac{\ln\ln n}{\ln n}\right).
+\end{equation}
+Subtracting~\eqref{eq:chif-rate} from the reciprocal of~\eqref{eq:heckel-thm} and using $\gamma(n) = (2 + o(1))\log_b n$ yields
+\begin{align*}
+\chi\bigl(G(n, p)\bigr) - \chi_f\bigl(G(n, p)\bigr)
+&\;=\; n\,\frac{\bigl(\gamma(n) + 2\log_b e - \theta(n)\bigr) - \bigl(\gamma(n) - x_0(n)\bigr) + o(1)}{\gamma(n)^2(1 + o(1))}\\
+&\;=\; \frac{2\log_b e - \theta(n) + x_0(n) + o(1)}{4(\log_b n)^2}\,n,
+\end{align*}
+proving~\eqref{eq:integrality-gap}.
+
+Now set $\epsilon := 2\log_b e = 2/\ln b$ and $u := 1 - \Delta + x \in [1 - \Delta, 1]$, so that
+\[
+h(x) \;=\; \frac{1}{\ln b}\!\left[u\ln u + (1 - u)\frac{(1 - \Delta)\ln b}{2}\right]
+\qquad\text{and}\qquad
+h(0) \;=\; \frac{1 - \Delta}{\ln b}\!\left[\ln(1 - \Delta) + \frac{\Delta\ln b}{2}\right].
+\]
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item \emph{Case $p \le 1 - e^{-2}$ ($\iff \ln b \le 2 \iff \epsilon \ge 1$).} Since $\ln(1 - \Delta) \le -\Delta$ for all $\Delta \in [0, 1)$, we have $\ln(1 - \Delta) + \frac{\Delta\ln b}{2} \le -\Delta + \Delta = 0$, so $h(0) \le 0$ and $x_0(n) \equiv 0$ identically (as already noted in~\cite{Heckel2018}). Since $\epsilon - \theta(n) \ge 1 - (1 - \delta) = \delta > 0$,~\eqref{eq:integrality-gap} reduces to~\eqref{eq:gap-subcrit}.
+
+\item \emph{Case $p > 1 - e^{-2}$ ($\iff \ln b > 2 \iff \theta_c(p) = \epsilon \in (0, 1)$).} By Lemma~\ref{lem:first-moment}(4), $\alpha - 1 = \lfloor \gamma \rfloor + \Delta + \epsilon - \theta + o(1)$ is an integer, so $\Delta = (\theta - \epsilon) \bmod 1 + o(1)$.
+\begin{itemize}[leftmargin=1.5em]
+\item For $\theta(n) \in [\epsilon + \delta,\, 1 - \delta]$, we have $\Delta = \theta - \epsilon + o(1) \in [\delta/2,\, 1 - \epsilon - \delta/2]$, whence $1 - \Delta \ge \epsilon + \delta/2 = \frac{2}{\ln b} + \delta/2$, so $\frac{(1 - \Delta)\ln b}{2} > 1$. Because $u \mapsto u\ln u$ is strictly convex with derivative $1$ at $u = 1$, for all $u \in [1 - \Delta, 1)$ we have $u\ln u + (1 - u)\frac{(1 - \Delta)\ln b}{2} > (u - 1) + (1 - u) = 0$. Hence $h(x) > 0$ on $[0, \Delta)$ while $h(\Delta) = 0$, forcing $x_0(n) = \Delta(n) = \theta(n) - \epsilon + o(1)$ (Heckel's Case~3 collapse). Substituting into~\eqref{eq:integrality-gap} yields $\epsilon - \theta(n) + x_0(n) = o(1)$ and proves~\eqref{eq:gap-collapse}.
+\item For $\theta(n) \in [\delta,\, \epsilon - \delta]$, we have $\epsilon - \theta(n) \ge \delta$ and $x_0(n) \ge 0$, so $\epsilon - \theta(n) + x_0(n) \ge \delta > 0$, giving a macroscopic $\Theta(n/(\log_b n)^2)$ gap. Note that for $\theta$ near $\epsilon^-$ we have $\Delta = 1 - (\epsilon - \theta) \to 1^-$, so $\ln(1 - \Delta) \to -\infty$ and $h(0) < 0$, forcing $x_0 = 0$; hence $\frac{\epsilon - \theta + x_0}{4} = \frac{\epsilon - \theta}{4} \to 0$ continuously as $\theta \uparrow \epsilon$. Conversely, for smaller $\theta < \epsilon$ (where $\Delta = 1 - (\epsilon - \theta)$ is bounded away from~$1$), $h(0)$ can be positive and $x_0$ strictly positive (for example, at $p = 0.95$ and $\theta = 0.10$, $\Delta \approx 0.4324$ and $x_0 \approx 0.1613$). \qedhere
+\end{itemize}
+\end{enumerate}
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:roundup}]
+Fix $p > 1 - e^{-2}$ and a compact subset $X \subset (2H, 1)$, and choose $\delta \in (0, 1/4)$ small enough that $X \subseteq [2H + \delta,\, 1 - \delta] \subset [\delta, 1 - \delta]$. For every sufficiently large~$n$ with $x_n \in X$, we have $\mu_a(n) = n^{x_n} \ge n^{2H + \delta} > 1$ and $\mu_{a + 1}(n) = O(n^{x_n - 1}\ln n) = O(n^{-\delta}\ln n) < 1/\ln\ln n$, so the cutoff $a$ agrees identically with $\alpha = \alpha_+(n)$ and $x_n = \theta(n) \in [\delta, 1 - \delta]$. Since $m = \lfloor p\binom{n}{2}\rfloor$ satisfies $m/\binom{n}{2} = p + O(n^{-2})$, Theorem~\ref{thm:exact-id} gives $\chi_f(G_n) = (n - \nu_a(G_n))/(a - 1)$ w.h.p.\ in both $G(n, p)$ and $G(n, m)$, where $\nu_a(G_n) := \nu(\calH_a(G_n))$. Meanwhile, the companion saturated-phase theorem~\cite{KurzChi2026} gives $\chi(G_n) = \lceil (n - \nu_a(G_n))/(a - 1) \rceil$ w.h.p.\ in both $G(n, p)$ and $G(n, m)$ along $x_n \in X$. Intersecting these two high-probability events yields $\chi(G_n) = \lceil \chi_f(G_n)\rceil$ w.h.p.
+\end{proof}
+
+% =====================================================================
+\section{Computational Verification and Companion Lean 4 Formalization}
+\label{sec:verification}
+% =====================================================================
+
+\subsection{Non-Circular Computational Verification Suite}
+
+A standalone verification script \texttt{verify/verify\_chif\_exact.py} accompanies this paper and runs cleanly under \texttt{python3 -W error}. It executes six non-circular verification suites:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item \emph{Suite 1A (Small-$n$ exact HiGHS LP audit on $G(n, p)$ and $G(n, m)$):} Across $115$ real random graphs ($n \in [80, 340]$, both $G(n, p)$ and $G(n, m)$), all independent sets are enumerated and $\chi_f(G)$, $\nu^*(\calH_\alpha)$, and the algebraic identities of Lemmas~\ref{lem:lp-duality}, \ref{lem:s0-deletion}, and~\eqref{eq:E1-exact} are checked directly. The universal lower bound holds in $115/115$ graphs, the isolated-vertex improved lower bound holds in $36/36$ graphs with $I_0 \neq \emptyset$, the Schur deletion bound holds in $98/98$ checked instances, and $\max_v |(E\bfone)_v - (\alpha - 1)\delta'_v| \le 8.88 \times 10^{-15}$. Among the $8$ graphs without isolated vertices in $\calH_{\alpha - 1}(G')$, the exact rational identity~\eqref{eq:exact-id} holds in $8/8$, while the explicit Sherman--Morrison vector $u = (A')^\top (M')^{-1}\bfone$ is strictly positive in $0/8$, presumably because $\bar d$ is too small for the spectral norm condition $\|E\|_{2 \to 2} < 1$ (note also that in Suite~1A, $\alpha$ denotes the realised independence number of each sampled graph, with realised $\bar d \in [0.6, 21.5]$).
+
+\item \emph{Suite 1B (Large-$n$ real $G(n, p)$ $\alpha = 3$ certificate audit):} To test the explicit primal certificate directly on real $G(n, p)$ graphs in the bulk degree regime, we sample exact sparse complement graphs $\bar G \sim G(n, q)$ via Batagelj--Brandes geometric gaps at $n \in \{10{,}000,\, 60{,}000,\, 80{,}000,\, 100{,}000\}$ with $\alpha = 3$ and $q = 1 - p = \bar d_{\mathrm{target}}/(n - 1)$ varying with $n$ (in the bulk panels, $q \approx 4\text{--}6 \times 10^{-4}$, $\bar d \in [34, 40]$, and $\theta \approx 0.80$), enumerate all triangles ($\calI_3(G)$) and verify $K_4$-freeness ($I_4(G) = 0$), compute both $\nu^*(\calH_3)$ and $\nu(\calH_3)$ exactly via HiGHS LP/MILP, and solve the sparse signless-Laplacian system $M' x = \bfone$ via Jacobi-preconditioned conjugate gradients. Table~\ref{tab:real-graphs} reports both the low-$\bar d$ control panel ($n = 10{,}000, \bar d \approx 15$, where $u > 0$ fails in $3/3$ instances) and the bulk panels ($n = 60{,}000$--$100{,}000$, $\bar d \approx 34$--$40$), where $11/11$ real $G(n, p)$ graphs in the fixed-seed suite simultaneously satisfy $I_4(G) = 0$, $\nu^*(\calH_3) = \nu(\calH_3)$, $u > 0$ strictly, $\|A' u - \bfone\|_\infty \le 3.59 \times 10^{-13}$, and exact primal value $(n - \nu)/2$ to within $2.91 \times 10^{-11}$. Because $n$ is finite, rare non-integral matching events ($\nu^* \neq \nu$) still occur with small positive probability at $n = 60{,}000$ (for example, in larger multi-seed runs where $u > 0$ holds uniformly while occasional $\nu^* \neq \nu$ instances arise).
+
+\item \emph{Suite 2 (High-precision asymptotic ledger, $160$-digit working precision):} Using Python's \texttt{decimal} module at $160$-digit precision, we evaluate $\bar d / \mu_\alpha$ directly from Stirling's series across $p \in \{0.2, 0.5, 0.8, 0.9\}$, $\ln n \in \{10^3, 10^5\}$, and $\theta \in \{0.10, 0.50, 0.90\}$: at $\ln n = 10^5$, the relative error against $e^2(1 - p)^\theta$ lies in $[2.13 \times 10^{-5},\, 3.76 \times 10^{-4}]$. We also check the $\theta$-dependent deletion contraction exponent $\max(\theta - 1, -\theta) \le -2\eta$ and the finite-Neumann remainder exponent $\frac{1}{2} - (t + 2)\eta < -\frac{1}{2}$.
+
+\item \emph{Suite 3 (Discrete Venn-diagram quadratic energy identity):} Across $3{,}000$ random $m$-tuples of $20$-element subsets ($m \in \{3, 4, 5\}$), the exact discrete anchor identity of Lemma~\ref{lem:venn},
+\[
+2E - (k - 1)N \;=\; \sum_S n_S \sum_{\substack{T :\, i(S) \notin T \\ S \cap T \neq \emptyset}} n_T,
+\]
+holds with zero integer error in every instance, and its slack above $\max_{i < j}|D_i \cap D_j|(k - |D_i \cap D_j|)$ is strictly nonnegative ($\ge 2$).
+
+\item \emph{Suite 4 (Corollary~\ref{cor:integrality-gap} across $p_c = 1 - e^{-2}$):} Numerical root-finding of~\eqref{eq:heckel-eq} across $p \in \{0.20, 0.50, 0.75, 1 - e^{-2}, 0.90, 0.95\}$ confirms $x_0 = 0$ identically for $p \le p_c$, positive $x_0$ on $\theta < \theta_c(p)$ for $p > p_c$ (Table~\ref{tab:gap}), continuous decay $c_{\mathrm{gap}}(0.95, \theta_c - 10^{-j}) = 2.5 \times 10^{-j - 1}$ for $j = 1, 2, 3, 4$, and vanishing gap for $\theta > \theta_c(p)$.
+
+\item \emph{Suite 5 (Empirical polytope feasibility near $m = 2n$):} On random $16$-uniform hypergraphs ($n = 240$, $12$ trials per ratio), exact HiGHS LP feasibility of $A u = \bfone, u \ge 0$ rises from $0/12$ at $m/n \in \{0.80, 1.50\}$ (despite $12/12$ graphs having no isolated vertices) through $1/12$ at $m/n = 1.85$ and $7/12$ at $m/n = 2.00$ to $12/12$ at $m/n \in \{2.15, 2.50\}$, offering empirical support for the heuristic scaling of Conjecture~\ref{conj:collar}.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Non-circular verification of Lemma~\ref{lem:lp-duality} and Theorem~\ref{thm:exact-id} on real $G(n, p)$ and $G(n, m)$ samples (generated by \texttt{verify/verify\_chif\_exact.py}). Small-$n$ instances ($n \le 340$) and the $n = 10{,}000$, $\bar d \approx 15$ control panel report the expected absence of $u > 0$ at low $\bar d$; at $n = 60{,}000$--$100{,}000$ and $\bar d \in [34, 40]$, all $11/11$ real $G(n, p)$ instances certify $\chi_f(G) = (n - \nu(\calH_3))/2$ exactly.}
+\label{tab:real-graphs}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Regime & $n$ & $\bar d$ & $I_{\alpha+1}=0$ & $\nu^* = \nu$ & $\mathrm{SM}(u > 0)$ & Cert. & $\max\|A'u - \bfone\|_\infty$ \\
+\midrule
+Small-$n$ $G(n, p), G(n, m)$ & $80$--$340$ & $0.6$--$21.5$ & --- & $104/115$ & $0/8$ & $8/8^\dagger$ & --- \\
+Low-$\bar d$ $G(n, p)$ ($\alpha = 3$) & $10{,}000$ & $14.98$ & $3/3$ & $3/3$ & $0/3$ & $0/3$ & --- \\
+Bulk $G(n, p)$ ($\alpha = 3$) & $60{,}000$ & $33.99$ & $4/4$ & $4/4$ & $4/4$ & $4/4$ & $1.43 \times 10^{-13}$ \\
+Bulk $G(n, p)$ ($\alpha = 3$) & $80{,}000$ & $36.00$ & $4/4$ & $4/4$ & $4/4$ & $4/4$ & $3.59 \times 10^{-13}$ \\
+Bulk $G(n, p)$ ($\alpha = 3$) & $100{,}000$ & $40.01$ & $3/3$ & $3/3$ & $3/3$ & $3/3$ & $1.66 \times 10^{-13}$ \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\raggedright\scriptsize $^\dagger$In Suite~1A, $\alpha$ is the realised independence number of each sampled graph (so $I_{\alpha + 1} = 0$ by definition). For the $8$ small-$n$ graphs without isolated vertices in $\calH_{\alpha - 1}(G')$, exact equality $\chi_f = (n - \nu^*)/(\alpha - 1)$ was verified directly by the full HiGHS LP solver~\eqref{eq:chif-dual}, even though the Moore--Penrose vector $u = (A')^\top(M')^{-1}\bfone$ had negative entries at low~$\bar d$. In the bulk Suite~1B panels ($n = 60{,}000$--$100{,}000$), $q = 1 - p \approx 4\text{--}6 \times 10^{-4}$ varies with $n$ so $\bar d \in [34, 40]$ and $\theta \approx 0.80$.
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Selected values of the integrality-gap coefficient $c_{\mathrm{gap}}(p, \theta) := \frac{2\log_b e - \theta + x_0}{4}$ from Corollary~\ref{cor:integrality-gap} (generated by Suite~4 of \texttt{verify/verify\_chif\_exact.py}). Note $x_0 > 0$ at $(p, \theta) = (0.90, 0.10)$ and $(0.95, 0.10)$, continuous decay as $\theta \uparrow \theta_c(p) = 2\log_b e$, and collapse to~$0$ for $\theta > \theta_c(p)$.}
+\label{tab:gap}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}rrrrrrl@{}}
+\toprule
+$p$ & $\theta_c(p) = 2\log_b e$ & $\theta$ & $\Delta$ & $x_0$ & $c_{\mathrm{gap}}(p, \theta)$ & Regime \\
+\midrule
+$0.5000$ & $2.885390$ & $0.10$ & $0.2146$ & $0.000000$ & $0.696348$ & Macroscopic ($x_0 = 0$) \\
+$0.5000$ & $2.885390$ & $0.90$ & $0.0146$ & $0.000000$ & $0.496348$ & Macroscopic ($x_0 = 0$) \\
+$1 - e^{-2}$ & $1.000000$ & $0.50$ & $0.5000$ & $0.000000$ & $0.125000$ & Critical ($x_0 = 0$) \\
+$0.9000$ & $0.868589$ & $0.10$ & $0.2314$ & $0.018168$ & $0.196689$ & Macroscopic ($x_0 > 0$) \\
+$0.9000$ & $0.868589$ & $0.90$ & $0.0314$ & $0.031411$ & $0.000000$ & Collapsed ($o(n/\log_b^2 n)$) \\
+$0.9500$ & $0.667616$ & $0.10$ & $0.4324$ & $0.161290$ & $0.182227$ & Macroscopic ($x_0 > 0$) \\
+$0.9500$ & $0.667616$ & $0.50$ & $0.8324$ & $0.000000$ & $0.041904$ & Macroscopic ($x_0 = 0$) \\
+$0.9500$ & $0.667616$ & $0.70$ & $0.0324$ & $0.032384$ & $0.000000$ & Collapsed ($o(n/\log_b^2 n)$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Companion Lean 4.37.0 Formalization}
+
+All probabilistic and asymptotic theorems in Sections~\ref{sec:prelim}--\ref{sec:collar} are proved on paper. The six finite deterministic and finite-space probabilistic pillars of the proof are formalized in Lean~4.37.0 (with Mathlib, zero \texttt{sorry} in all built proof, solution, and audit files, and strictly standard axioms \texttt{[propext, Classical.choice, Quot.sound]}) in the accompanying directory \texttt{lean/} and checked end-to-end by \texttt{verify\_all.sh}:
+\begin{enumerate}[label=\textup{(\arabic*)},nosep,leftmargin=2em]
+\item \emph{LP duality, isolated-vertex dual bound, and exact primal-dual optimality} on Mathlib's \texttt{SimpleGraph} (Lemma~\ref{lem:lp-duality});
+\item \emph{Zero-conditioning $S_0$-deletion determinism ($S_0 \subseteq S_{-v}$, $\Delta d_v \le Z_v$) and first-principles K\"onig / LP integrality $\nu = \tau^* = \tau$ for leaf-peelable linear hypertrees} (Lemmas~\ref{lem:h-alpha-tree} and~\ref{lem:s0-deletion}; Lean formalizes K\"onig integrality for leaf-peelable linear hypergraphs, while the standard reduction from Berge-acyclic to leaf-peelable is proved on paper);
+\item \emph{Venn-diagram quadratic energy identity, tight-cluster equivalence relation, and trace edge-subadditivity} (Lemmas~\ref{lem:venn}, \ref{lem:cluster}, and~\ref{lem:trace});
+\item \emph{Exact Gram row-sum $(E\bfone)_v = (\alpha - 1)\delta'_v$ and Cauchy--Schwarz Schur bound} (Lemma~\ref{lem:s0-deletion}(2) and~\eqref{eq:E1-exact});
+\item \emph{Finite-truncation Neumann telescoping, Sherman--Morrison rank-1 update, and end-to-end strictly positive primal certificate ($u > 0$, $A' u = \bfone$)} (Section~\ref{sec:proof-main},~\eqref{eq:sm-formula}--\eqref{eq:neumann});
+\item \emph{Product-Bernoulli Janson--Ruci\'nski recursive factorial-moment tail bounds, hypergeometric-to-binomial transfer, and algebraic Heckel $p_c = 1 - e^{-2}$ transition identities} (Lemma~\ref{lem:jr-tail}, \eqref{eq:gnm-mono} in Lemma~\ref{lem:h-alpha-tree}, and Corollary~\ref{cor:integrality-gap}).
+\end{enumerate}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Exact file, line, and declaration ledger for the companion Lean~4.37.0 formalization \texttt{lean/} (61 audited declarations in \texttt{Audit.lean}: 37 core theorems + 24 verbatim Palomar twins; strictly standard axioms; zero warnings under \texttt{lake build --wfail}). \texttt{PalomarChallenge.lean} (408 lines) is the Mathlib-only challenge statement stub containing 24 intentional \texttt{sorry} placeholders by design.}
+\label{tab:lean-ledger}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+File & Lines & Core thms & Palomar & Pillar coverage \\
+\midrule
+\texttt{ChifExact/LPDuality.lean} & 468 & 6 & 4 & Pillar 1 (LP duality \& primal-dual equality) \\
+\texttt{ChifExact/BergeAndDeletion.lean} & 385 & 7 & 4 & Pillar 2 ($S_0 \subseteq S_{-v}$ \& hypertree $\nu = \tau^* = \tau$) \\
+\texttt{ChifExact/VennEnergy.lean} & 571 & 6 & 4 & Pillar 3 (Venn energy, clusters \& trace) \\
+\texttt{ChifExact/SchurAndNeumann.lean} & 781 & 10 & 6 & Pillars 4--5 (Schur, $E\bfone$, SM--Neumann $u > 0$) \\
+\texttt{ChifExact/TailAndGapBounds.lean} & 821 & 8 & 6 & Pillar 6 (J--R tails, hypergeom \& $p_c = 1-e^{-2}$) \\
+\texttt{ChifExact.lean} & 19 & --- & --- & Root import module \\
+\texttt{PalomarSolution.lean} & 393 & --- & 24 & Pure term-mode verbatim forwarding wrappers \\
+\texttt{Audit.lean} & 149 & --- & --- & \texttt{\#check} + \texttt{\#print axioms} on all 61 decls \\
+\midrule
+\textbf{Built subtotal (8 files, 0 \texttt{sorry})} & \textbf{3,587} & \textbf{37} & \textbf{24} & \textbf{65 total core decls; 61 audited in \texttt{Audit.lean}} \\
+\texttt{PalomarChallenge.lean} (stub) & 408 & --- & 24 & Mathlib-only statement stub (24 \texttt{sorry}s by design) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section*{Acknowledgements and Methodological Disclosure}
+
+This manuscript, its companion Lean~4.37.0 library, and its verification suite were developed with extensive AI research assistance (large language models used for proof exploration, adversarial checking, Lean~4 formalization, verification scripting, and manuscript editing) under the direction of the author. The author has not verified every line of every proof by hand, and the manuscript has not yet undergone external human peer review. All probabilistic and asymptotic results (Theorems~\ref{thm:exact-id}, \ref{thm:clt}, \ref{thm:iso-failure}, Corollaries~\ref{cor:integrality-gap} and~\ref{cor:roundup}, and Lemmas~\ref{lem:first-moment}--\ref{lem:trace}) are proved on paper (with Corollary~\ref{cor:roundup} conditional on the companion preprint~\cite{KurzChi2026}), while the six finite deterministic and finite-space probabilistic pillars are machine-checked by the Lean~4.37.0 kernel in \texttt{lean/} and audited computationally by \texttt{verify/verify\_chif\_exact.py} and \texttt{verify\_all.sh}.
+
+% =====================================================================
+\begin{thebibliography}{99}
+\footnotesize
+\setlength{\itemsep}{0pt plus 0.5pt}
+\setlength{\parskip}{0pt}
+
+\bibitem{BarbourHolstJanson1992}
+A.~D.~Barbour, L.~Holst, and S.~Janson,
+\emph{Poisson Approximation},
+Oxford Studies in Probability, vol.~2, Clarendon Press, Oxford, 1992.
+
+\bibitem{Berge1970}
+C.~Berge,
+Sur certains hypergraphes g\'en\'eralisant les graphes bipartites,
+in \emph{Combinatorial Theory and its Applications, I} (Balatonf\"ured, 1969),
+Colloq.\ Math.\ Soc.\ J\'anos Bolyai~\textbf{4}, North-Holland, Amsterdam, 1970, pp.~119--133.
+
+\bibitem{Bollobas1988}
+B.~Bollob\'as,
+The chromatic number of random graphs,
+\emph{Combinatorica} \textbf{8} (1988), no.~1, 49--55.
+
+\bibitem{Chan2026}
+T.~P.~Chan,
+The zigzag conjecture for the chromatic number of $G(n, 1/2)$,
+preprint (December 2026), \href{https://hexagonmath.org/2612.04864}{hexagon:2612.04864}.
+
+\bibitem{COIKZ2026}
+A.~Coja-Oghlan, M.~Isaev, M.~Kang, and P.~Zakharov,
+The chromatic number of a random graph with $o(n^{3/2})$ edges,
+preprint (October 2026), \href{https://arxiv.org/abs/2610.33678}{arXiv:2610.33678}.
+
+\bibitem{DevlinKahn2017}
+P.~Devlin and J.~Kahn,
+Perfect fractional matchings in $k$-out hypergraphs,
+\emph{Electron.\ J.\ Combin.} \textbf{24} (2017), no.~3, Paper No.~P3.60
+(preprint \href{https://arxiv.org/abs/1703.03513}{arXiv:1703.03513}).
+
+\bibitem{EfronStein1981}
+B.~Efron and C.~Stein,
+The jackknife estimate of variance,
+\emph{Ann.\ Statist.} \textbf{9} (1981), no.~3, 586--596.
+
+\bibitem{FurediKomlos1981}
+Z.~F\"uredi and J.~Koml\'os,
+The eigenvalues of random symmetric matrices,
+\emph{Combinatorica} \textbf{1} (1981), no.~3, 233--241.
+
+\bibitem{Heckel2018}
+A.~Heckel,
+The chromatic number of dense random graphs,
+\emph{Random Structures Algorithms} \textbf{53} (2018), no.~1, 140--182
+(preprint \href{https://arxiv.org/abs/1603.04836}{arXiv:1603.04836}).
+
+\bibitem{Heckel2021}
+A.~Heckel,
+Non-concentration of the chromatic number of a random graph,
+\emph{J.\ Amer.\ Math.\ Soc.} \textbf{34} (2021), no.~1, 245--260.
+
+\bibitem{HeckelRiordan2023}
+A.~Heckel and O.~Riordan,
+How does the chromatic number of a random graph vary?,
+\emph{J.\ Lond.\ Math.\ Soc.\ (2)} \textbf{108} (2023), no.~5, 1769--1815
+(preprint \href{https://arxiv.org/abs/2103.14014}{arXiv:2103.14014}).
+
+\bibitem{HHKK2026}
+W.~Howe, G.~Huffman, J.~Kohlmeyer, and L.~Kruer,
+Anti-concentration of the chromatic number of a dense random graph,
+preprint (November 2026), \href{https://hexagonmath.org/2611.00582}{hexagon:2611.00582}.
+
+\bibitem{Janson1990}
+S.~Janson,
+Poisson approximation for large deviations,
+\emph{Random Structures Algorithms} \textbf{1} (1990), no.~2, 221--229.
+
+\bibitem{JansonLuczakRucinski2000}
+S.~Janson, T.~\L{}uczak, and A.~Ruci\'nski,
+\emph{Random Graphs},
+Wiley-Interscience Series in Discrete Mathematics and Optimization,
+John Wiley \& Sons, New York, 2000.
+
+\bibitem{JansonRucinski2002}
+S.~Janson and A.~Ruci\'nski,
+The infamous upper tail,
+\emph{Random Structures Algorithms} \textbf{20} (2002), no.~3, 317--342.
+
+\bibitem{Krivelevich1996}
+M.~Krivelevich,
+Perfect fractional matchings in random hypergraphs,
+\emph{Random Structures Algorithms} \textbf{9} (1996), no.~3, 317--334.
+
+\bibitem{KurzChi2026}
+J.~Kurz,
+Fluctuations, phase transitions, and limit laws for the chromatic number of random graphs,
+companion preprint (version~6.2, December 2026), Zenodo DOI \href{https://doi.org/10.5281/zenodo.25772324}{\texttt{10.5281/zenodo.25772324}}.
+
+\bibitem{McDiarmid1990}
+C.~McDiarmid,
+On the chromatic number of random graphs,
+\emph{Random Structures Algorithms} \textbf{1} (1990), no.~4, 435--442.
+
+\bibitem{Pittel1982}
+B.~Pittel,
+On the probable behaviour of some algorithms for finding the stability number of a graph,
+\emph{Math.\ Proc.\ Cambridge Philos.\ Soc.} \textbf{92} (1982), no.~3, 511--526.
+
+\bibitem{ScheinermanUllman1997}
+E.~R.~Scheinerman and D.~H.~Ullman,
+\emph{Fractional Graph Theory: A Rational Approach to the Theory of Graphs},
+Wiley-Interscience Series in Discrete Mathematics and Optimization,
+John Wiley \& Sons, New York, 1997.
+
+\bibitem{Shang2026}
+Y.~Shang,
+The fractional chromatic number of random graphs,
+\emph{Discrete Math.} \textbf{349} (2026), no.~5, Art.~114962.
+
+\bibitem{Steele1986}
+J.~M.~Steele,
+An Efron--Stein inequality for nonsymmetric statistics,
+\emph{Ann.\ Statist.} \textbf{14} (1986), no.~2, 753--758.
+
+\bibitem{Wendel1962}
+J.~G.~Wendel,
+A problem in geometric probability,
+\emph{Math.\ Scand.} \textbf{11} (1962), 109--111.
+
+\bibitem{Yan2026}
+Z.~Yan,
+Exponential tails for factors and the chromatic number of random graphs,
+preprint (Sept.\ 2026), \href{https://arxiv.org/abs/2609.12700}{arXiv:2609.12700}.
+
+\end{thebibliography}
+
+\end{document}

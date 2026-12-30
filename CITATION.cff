@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this manuscript, Lean 4 library, or verification scripts, please cite this work as below. Code and Lean files are licensed under MIT; manuscript text, PDF, figures, and documentation are licensed under CC BY 4.0 (see LICENSE and paper/LICENSE.md)."
+type: software
+title: "The Fractional Chromatic Number of Dense Random Graphs"
+version: "1.0.0"
+date-released: "2026-12-30"
+authors:
+  - family-names: "Kurz"
+    given-names: "James"
+    affiliation: "Independent Researcher"
+    email: "james.kurz@gmail.com"
+    orcid: "https://orcid.org/0009-0005-1784-7675"
+abstract: >-
+  Proves the exact matching identity chi_f(G_n) = (n - nu(H_alpha(G_n))) / (alpha - 1)
+  with high probability for dense random graphs G(n, p) and G(n, m) along every
+  sequence with interior phase theta(n) in [delta, 1 - delta] (excluding endpoint
+  phases near 0 and 1), together with a Gaussian central limit theorem of width
+  Theta(n^{theta(n)/2} / ln n).
+keywords:
+  - random graphs
+  - fractional chromatic number
+  - central limit theorem
+  - integrality gap
+  - hypergraph matching
+  - Lean 4
+repository-code: "https://github.com/jameskurz-personal/fractional-chromatic-number-random-graphs"
+license: "MIT"

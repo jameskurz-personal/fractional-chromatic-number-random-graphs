@@ -1,0 +1,36 @@
+{
+  "challenge_module": "PalomarChallenge",
+  "solution_module": "PalomarSolution",
+  "definition_names": [],
+  "theorem_names": [
+    "PalomarChifExact.weak_lp_duality_frac_chi",
+    "PalomarChifExact.universal_lp_lower_bound",
+    "PalomarChifExact.isolated_vertex_dual_lower_bound",
+    "PalomarChifExact.primal_dual_exact_chi_f_equality",
+    "PalomarChifExact.matching_subset_alphaUnionWithout",
+    "PalomarChifExact.deletedDegLoss_le_surrogate",
+    "PalomarChifExact.leaf_peeling_matching_recurrence",
+    "PalomarChifExact.hypertree_konig_integrality",
+    "PalomarChifExact.venn_double_edge_count_exact",
+    "PalomarChifExact.venn_quadratic_energy_identity",
+    "PalomarChifExact.venn_quadratic_energy_pair_bound",
+    "PalomarChifExact.tight_cluster_equiv_relation",
+    "PalomarChifExact.gram_row_sum_identity",
+    "PalomarChifExact.pertMat_ones_exact",
+    "PalomarChifExact.schur_test_symmetric_nonneg",
+    "PalomarChifExact.codeg_deletion_schur_bound",
+    "PalomarChifExact.neumann_truncated_linf_certificate",
+    "PalomarChifExact.end_to_end_neumann_sherman_morrison_certificate",
+    "PalomarChifExact.janson_rucinski_recursive_factorial_moment",
+    "PalomarChifExact.factorial_moment_upper_tail_moderate",
+    "PalomarChifExact.factorial_moment_upper_tail_large_and_sparse",
+    "PalomarChifExact.hypergeom_nonedge_le_binom_power",
+    "PalomarChifExact.heckel_threshold_iff",
+    "PalomarChifExact.heckel_supercritical_collapse"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ]
+}
